@@ -658,6 +658,11 @@ export function ICLoraPanel({
                 )}
               </div>
             </div>
+            {selectedIcLoraId === 'ingredients' && (
+              <p className="px-3 py-1.5 border-b border-zinc-800 text-[11px] leading-snug text-amber-300">
+                Tip: use a 1080p reference sheet (1920 × 1080). A 2048p sheet can run out of memory.
+              </p>
+            )}
             <div
               className={`flex-1 min-h-0 bg-black flex items-center justify-center relative ${!inputVideoUrl ? 'border-2 border-dashed border-zinc-700 m-3 rounded-lg' : ''} ${isDragOver ? 'border-blue-500 bg-blue-500/10' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setIsDragOver(true) }}

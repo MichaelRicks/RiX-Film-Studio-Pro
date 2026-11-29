@@ -4953,6 +4953,16 @@ export function GenSpace() {
     }
   }, [filteredAssets, selectedAsset])
 
+  // Trash button in the large view: move on to the neighbouring clip so several can be cleared in
+  // a row, and close the view when the last one goes.
+  const deleteFromPreview = () => {
+    if (!selectedAsset) return
+    if (!window.confirm(`Delete this ${selectedAsset.type === 'video' ? 'video' : 'image'}? This can't be undone.`)) return
+    const neighbour = filteredAssets[selectedIndex + 1] ?? filteredAssets[selectedIndex - 1] ?? null
+    handleDelete(selectedAsset.id)
+    setSelectedAsset(neighbour)
+  }
+
   // Shared IC-LoRA control props — consumed by the bottom-row settings (PromptBar) and the
   // advanced side panel beside the prompt.
   const icLoraControlsProps: IcLoraControlsProps = {
@@ -5746,6 +5756,14 @@ export function GenSpace() {
                 {selectedIndex + 1} / {filteredAssets.length}
               </span>
               <div className="flex items-center gap-1">
+                <button
+                  onClick={deleteFromPreview}
+                  className="p-2 rounded-md text-zinc-400 hover:text-red-400 transition-colors"
+                  title={selectedAsset.type === 'video' ? 'Delete video' : 'Delete image'}
+                  aria-label={selectedAsset.type === 'video' ? 'Delete video' : 'Delete image'}
+                >
+                  <Trash2 className="h-6 w-6" />
+                </button>
                 <button
                   onClick={() => {
                     if (selectedAsset.type === 'video') void saveVideoFile(selectedAsset.path, selectedAsset.prompt)
