@@ -215,6 +215,30 @@ class LTXFastVideoPipeline:
             )
         return video, audio, resolved_frames, resolved_tiling
 
+    def _source_audio_latent(self, video_path: str, audio_vae_path: str, *, frames: int, fps: float) -> torch.Tensor | None:
+        """The clip's own audio, encoded to match ``frames``. None for a silent clip."""
+        from ltx_core.model.audio_vae import encode_audio
+        from ltx_core.types import Audio, AudioLatentShape, VideoPixelShape
+        from ltx_pipelines.utils.blocks import AudioConditioner
+        from ltx_pipelines.utils.media_io import decode_audio_from_file
+
+        decoded = decode_audio_from_file(video_path, self._device, 0.0, frames / fps)
+        if decoded is None:
+            return None
+        waveform = decoded.waveform
+        # The encoder takes stereo.
+        waveform = waveform.repeat(1, 2, 1) if waveform.shape[1] == 1 else waveform[:, :2]
+        audio = Audio(waveform=waveform, sampling_rate=decoded.sampling_rate)
+        conditioner = AudioConditioner(audio_vae_path, torch.bfloat16, self._device)
+        latent = conditioner(lambda encoder: encode_audio(audio, encoder, None))  # pyright: ignore[reportArgumentType]
+        # The stage builds its audio state from the video shape, so the length must match exactly.
+        target = AudioLatentShape.from_video_pixel_shape(
+            VideoPixelShape(batch=1, frames=frames, height=32, width=32, fps=fps)
+        ).frames
+        if latent.shape[2] < target:
+            return torch.nn.functional.pad(latent, (0, 0, 0, target - latent.shape[2]))
+        return latent[:, :, :target]
+
     @torch.inference_mode()
     def enhance_detail(
         self,
@@ -307,6 +331,8 @@ class LTXFastVideoPipeline:
         else:
             sigmas = DISTILLED_SIGMAS.to(dtype=torch.float32, device=device)
             video_spec = ModalitySpec(context=context.video_encoding, conditionings=conditionings)
+        # Without the speech the model redraws mouths blind and lip sync drifts.
+        audio_latent = self._source_audio_latent(video_path, paths.audio_vae(), frames=frames, fps=fps)
         state, _ = stage(
             denoiser=SimpleDenoiser(context.video_encoding, context.audio_encoding),
             sigmas=sigmas,
@@ -316,8 +342,15 @@ class LTXFastVideoPipeline:
             frames=frames,
             fps=fps,
             video=video_spec,
-            # The clip keeps its own audio.
-            audio=None,
+            # Frozen: it only guides the picture. The saved clip copies the source's audio.
+            audio=None
+            if audio_latent is None
+            else ModalitySpec(
+                context=context.audio_encoding,
+                frozen=True,
+                noise_scale=0.0,
+                initial_latent=audio_latent,
+            ),
         )
         assert state is not None
         tiling = ensure_tiling_config(
