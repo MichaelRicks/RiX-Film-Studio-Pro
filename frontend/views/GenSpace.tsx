@@ -46,6 +46,7 @@ import { ReframeEditor, type ReframeRect, type ReframeKeyframe } from '../compon
 import { TrimStartBar } from '../components/TrimStartBar'
 import { pathToFileUrl } from '../lib/file-url'
 import { GPM_IMAGE_DND_TYPE, saveDataUrlToTempFile, type GpmDndImage } from '../components/gpm/gpm-image-file'
+import { pastedImageFile } from '../lib/clipboard-image'
 import { FILE_DND, type LibFile } from '../components/gpm/DownloadsBrowser'
 import { frameSeedFromVideo } from '../lib/video-frame-seed'
 import { useDownloadsBrowserOpen } from '../components/gpm/downloads-browser-store'
@@ -874,6 +875,7 @@ function PromptBar({
   queueing = false,
   inputImage,
   onInputImageChange,
+  onPasteImage,
   inputLastImage,
   onInputLastImageChange,
   inputAudio,
@@ -960,6 +962,8 @@ function PromptBar({
   onRetakeExtendModelChange?: (model: RetakeExtendModel) => void
   inputImage: string | null
   onInputImageChange: (path: string | null) => void
+  /** Where a picture pasted into the prompt box goes. Absent when this mode has no slot for one. */
+  onPasteImage?: (path: string) => void
   inputLastImage: string | null
   onInputLastImageChange: (path: string | null) => void
   inputAudio: string | null
@@ -1146,6 +1150,25 @@ function PromptBar({
       const filePath = window.electronAPI?.getPathForFile(file)
       onInputImageChange(filePath || URL.createObjectURL(file))
     }
+  }
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const file = pastedImageFile(e.clipboardData)
+    if (!file || !onPasteImage) return
+    e.preventDefault()
+    // A file copied in Explorer has a path. A copied picture doesn't, so it is saved first.
+    const filePath = window.electronAPI?.getPathForFile(file)
+    if (filePath) {
+      onPasteImage(filePath)
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      void saveDataUrlToTempFile(String(reader.result), 'pasted')
+        .then(onPasteImage)
+        .catch((err) => logger.warn(`Could not save the pasted image: ${err}`))
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleAudioDrop = (e: React.DragEvent) => {
@@ -1441,6 +1464,7 @@ function PromptBar({
             value={prompt}
             onChange={(e) => onPromptChange(e.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             spellCheck
             style={{ height: `${promptBoxHeight}px` }}
             onDragOver={(e) => {
@@ -2173,6 +2197,8 @@ export function GenSpace() {
   const [promptHistory, setPromptHistory] = useState<string[]>([])
   const [historyIndex, setHistoryIndex] = useState(-1)
   const [inputImage, setInputImage] = useState<string | null>(null)
+  // A picture pasted into the prompt box in IC-LoRA mode, on its way to the panel that owns the slots.
+  const [icLoraPastedImage, setIcLoraPastedImage] = useState<string | null>(null)
   // Source image's aspect ratio — an image EDIT comes out in the source's shape
   // (not the prompt bar's aspect setting), so the "Generating…" card uses this.
   const [inputImageRatio, setInputImageRatio] = useState<number | null>(null)
@@ -5426,6 +5452,8 @@ export function GenSpace() {
             onOutputClear={() => setIcLoraOutput(EMPTY_IC_LORA_OUTPUT)}
             elapsedMs={elapsedMs}
             onChange={setIcLoraInput}
+            pastedImagePath={icLoraPastedImage}
+            onPastedImageUsed={() => setIcLoraPastedImage(null)}
           />
           </div>
           <LoraLibraryModal
@@ -5676,6 +5704,11 @@ export function GenSpace() {
           onResolutionChange={mode === 'extend' ? setExtendResolutionKey : setRetakeResolutionKey}
           inputImage={inputImage}
           onInputImageChange={setInputImage}
+          onPasteImage={mode === 'video' || mode === 'image'
+            ? setInputImage
+            : mode === 'ic-lora' && (selectedIcLora?.input?.kind === 'image' || selectedIcLora?.allows_reference_image)
+              ? setIcLoraPastedImage
+              : undefined}
           inputAudio={inputAudio}
           onInputAudioChange={setInputAudio}
           settings={settings}

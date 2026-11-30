@@ -71,6 +71,9 @@ interface ICLoraPanelProps {
     width: number
     height: number
   }) => void
+  /** A picture pasted into the prompt box, to put in a slot here. */
+  pastedImagePath?: string | null
+  onPastedImageUsed?: () => void
 }
 
 export const CONDITIONING_TYPES: { value: ICLoraConditioningType; label: string; desc: string }[] = [
@@ -111,6 +114,8 @@ export function ICLoraPanel({
   onOutputClear,
   elapsedMs = 0,
   onChange,
+  pastedImagePath,
+  onPastedImageUsed,
 }: ICLoraPanelProps) {
   const inputVideoRef = useRef<HTMLVideoElement>(null)
   const [inputVideoPath, setInputVideoPath] = useState<string | null>(initialVideoPath || null)
@@ -474,6 +479,20 @@ export function ICLoraPanel({
       if (filePath) setReferenceImagePath(filePath)
     }
   }, [])
+
+  // A pasted picture is the input where the input is a picture (an Ingredients sheet), and
+  // the reference image otherwise.
+  useEffect(() => {
+    if (!pastedImagePath) return
+    if (isImage) {
+      setInputVideoPath(pastedImagePath)
+      setConditioningPreview(null)
+      setExtractError(null)
+    } else if (allowsReferenceImage) {
+      setReferenceImagePath(pastedImagePath)
+    }
+    onPastedImageUsed?.()
+  }, [pastedImagePath]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Only the built-in canny/depth flow needs the bundled preprocessing cps. Recipes
   // (any input kind) and custom build their own control video, so never gate them.
