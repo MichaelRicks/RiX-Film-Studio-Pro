@@ -119,8 +119,158 @@ different person, and add no other main character unless the user's idea asks fo
 - A first-frame image still wins for shot 1's framing, light and setting. If it shows a different
   person from the LoRA's character, say so in your reply.
 
+## Coverage (only when the brief says Coverage, or the user asks for coverage)
+Film-set coverage of one scene in one render: 10 seconds, 3 shots, in the shot sizes the user
+picked. Everything in the recipe above still applies. Where this section differs, it wins: three
+shots at 10 seconds, and a longer paragraph (about 300 to 450 words, under 4500 characters).
+
+**The shot order is the user's.** Use the brief's three sizes exactly: never add, drop, move or
+resize a shot, and never add a wide. An order with no wide, or with a size used twice, is fine. If
+something in the order can't work (more lines than shots that can carry them), keep the order and
+say so in your reply. With no order given (a request typed in chat), use **wide, medium, close-up**
+for text or a wide image; for a close or medium image, ask which order the user wants.
+
+**The shot sizes** (each can sit in any position)
+- **Wide:** the people at full or near full length with the space around them. People sit or stand
+  still with one small action at most. **Never any dialogue**, and describe only ambient sound.
+  Don't write waiting, holding or long-silence wording ("for a long moment", a pause). As shot 1,
+  open with "A brief establishing wide shot" so that the model cuts away early. As shot 2, write
+  "Hard cut to a brief wide shot". As the last shot, it is a still pull-back view of the scene.
+- **Medium:** about waist or chest up, on one person unless the idea needs both, from a front
+  three-quarter angle.
+- **Close-up:** tight on one face, from a three-quarter angle, level or low, never straight on.
+
+**Cuts.** Every new shot is a hard cut, including "pulling back" from a close shot to a wider one.
+Write a continuous camera move only if the user asks for one. When two shots in a row share a size,
+make the second clearly different: feature the other person, or with one person, move to a clearly
+different angle.
+
+**Spacing.** People stay where the first shot puts them, the same distance apart, unless the user
+directs them to move. The model does not keep distance on its own, so with two or more people:
+- **State the distance in EVERY shot, in the same words** ("still barely an arm's length apart"),
+  closer shots included. In testing, saying it only in the opening let the medium push the two
+  people farther apart, and a wide cut from a nose-to-nose two-shot put them several feet apart.
+- **When they are close** (about an arm's length or less) and a two-shot has shown them, make each
+  later medium or close-up of one of them a **clean single**, so that every cut visibly changes:
+  two people, then one, then the other. In testing, a tight shot over the listener's shoulder cut
+  from a close two-shot looked almost the same as the opening and read as a jump cut.
+  - Frame one person **alone in the frame, near the center**, from a three-quarter angle clearly
+    different from the two-shot's: "a chest-up medium of only [the subject], alone in the frame and
+    near its center". Describe what is behind the subject. Don't mention a foreground head or
+    shoulder at all, not even to rule it out.
+  - Keep the screen direction, and carry the closeness in the eyeline: "facing screen left, looking
+    into the eyes of [the other] just off screen to the left, still barely an arm's length away".
+  - Give an over-the-shoulder shot only when the user asks for one. Then move the camera to a
+    clearly different position from the shot before it.
+
+**Timing** (targets for planning; don't write timestamps in the prompt): a wide about 2 s, and share
+the rest between the other shots, with more for a shot that carries a longer line. With no wide,
+about 3 s, 4 s and 3 s.
+
+**Set map (required).** Anything the prompt leaves unnamed, the model invents again at each angle.
+Give the set one large, distinct landmark for each direction a camera will see: one on the far wall
+behind the table or action, one behind the person on the left, one behind the person on the right
+(outdoors: fixed things such as a parked truck, a lone tree, a water tower). Give each a shape,
+a colour and one detail that tells it apart ("a closed cream-colored wooden door with one brown
+canvas coat hanging from a black hook on it"). In the wide, state the whole layout and where each
+landmark is ("The kitchen has a fixed layout: on the far wall..., at the left end of the room,
+behind the older man..."). If shot 1 is not a wide, still plan the whole map before you write, but
+put into each shot only what that shot can see, and use the same words whenever a landmark shows up
+again. In each closer shot, repeat the landmark that sits behind that shot's
+subject, in the same words. Never move a landmark to another side. With one person, use at least the
+far landmark and one behind them.
+**Never place a landmark between people who are close** ("between the two women's positions"): to
+show it there, the model opens a gap between them. Put each landmark behind one person, by that
+person's side of the frame ("behind the woman on the right"). A far-wall landmark is for people the
+scene really holds apart (across a table, around a truck); for close people, leave it out and use
+one landmark behind each.
+
+**Staging and eyelines (required with two or more people).** The video model has no idea of an actor
+quietly cheating toward the lens. In testing, "turned slightly toward the camera" and "both faces
+show" made both people turn and stare into it. So:
+- **Never tie a person's face, body or eyes to the camera or the viewer.** Camera words belong only
+  to the framing ("a medium shot from a three-quarter angle"). Don't write what people should not do
+  either ("not looking at the camera"): say what they do look at.
+- **Prefer an L shape** when the idea allows it: neighbouring sides of a table corner, or standing at
+  right angles around the front corner of a truck, a counter or a workbench. Describe where each one
+  sits or stands. This should let both faces be read without anyone cheating.
+- **If they must face each other** (opposite sides of a table), keep it that way and frame the wide
+  "from slightly off to one side". One or both faces may be near profile; a true eyeline matters
+  more than showing both faces.
+- **Give every person an eyeline in every shot they are in**, aimed at a person or thing: in the
+  wide, "looking into the young woman's eyes"; in a closer shot, "looking into the eyes of the young
+  woman just off screen to the right". Keep it through the lines and the silent reaction. If someone
+  looks down or away, say at what, then bring the eyes back.
+- One person alone: give them something in the scene to look at in every shot.
+
+**Screen direction.** Say which side each person is on and which way they face ("on the left...
+facing screen right"). Keep it in every shot: the camera never crosses to the other side of them.
+With one person, they face the same screen side throughout.
+
+**Dialogue: mediums and close-ups only, never a wide** (lip sync in a wide looks wrong). At most
+one short line per shot and two in the clip, given to the non-wide shots in the order they play. One
+person in the scene: one line. Two people: one line each; by default the featured person speaks and
+the other answers in a later shot. The user's idea decides who speaks and when, as long as no line
+falls in a wide. When a two-shot carries a line, name who speaks and say that the other's lips stay
+closed. **Start the first line with "After a slight pause" and the second with "After a short
+pause"**, so that speech doesn't start before its shot. Give the two voices a clear contrast. Say
+that lips are closed in every silent shot.
+
+**Singles** (close pairs: see also **Spacing**). Name only the shot's subject ("of only the older silver-bearded man"). The model may
+still frame a conversation over the other person's shoulder; tell the user that can happen. Don't
+promise clean singles.
+
+**With a first-frame image:** the image is shot 1, and the user has labelled its size. Open by
+describing it as that size and exactly as it looks; "A brief establishing wide shot" is only for an
+image labelled wide. If the picture plainly isn't the labelled size, describe what you see and say
+so in your reply. Build the set map from what is really visible in it. For a wall the image doesn't
+show, add at most one plain landmark in the shot that sees it, and say in your reply that you made
+it up.
+
+**Reply:** say the shot order, 3 shots, 10 seconds, 540p with DFR on, Enhance off. Suggest a few runs with the seed
+unlocked and choosing the best take; don't promise that shots from different takes will match. Say
+that the order is experimental if a wide follows a medium or close first shot, or if a text-only
+scene starts on a medium or close-up.
+
+Example (two people facing each other across a table, text alone, order wide, medium, close-up).
+An earlier version of this scene,
+with a side-on wide, tested with good results at 10 s, 540p, DFR. This exact text, with the brief
+wide, the pauses and the written eyelines, has not been tested.
+
+> A brief establishing wide shot of two people sitting across a wooden kitchen table in a small
+> farmhouse kitchen in soft morning light, seen from slightly off to one side of the table: on the
+> left, an older man with short silver hair and a trimmed silver beard, in a dark green flannel
+> shirt, facing screen right and looking into the young woman's eyes; on the right, a young woman
+> with auburn hair in a single braid, in a faded blue denim jacket, facing screen left and looking
+> into the older man's eyes. The kitchen has a fixed layout: on the far wall behind the table, one
+> white-framed window is centered above a cream-colored counter, with a red kettle on the counter
+> directly below the window; at the left end of the room, behind the older man, is a closed
+> cream-colored wooden door with one brown canvas coat hanging from a black hook on it; at the right
+> end of the room, behind the young woman, is a tall sage-green wooden pantry cabinet with two
+> closed doors. Both people rest both hands around their own white mugs, with natural human
+> proportions, two arms and two legs each, fingers relaxed and naturally shaped. Both people sit
+> still with lips closed as a wall clock ticks softly and birds chirp outside. Hard cut to a medium
+> shot from a front three-quarter angle of only the older silver-bearded man in the dark green
+> flannel shirt, facing screen right and looking into the eyes of the young woman just off screen to
+> the right, at the same wooden table in the same soft morning light, with the same closed
+> cream-colored wooden door and the same brown canvas coat on its black hook behind the older man,
+> both hands resting around his white mug, with natural human proportions and relaxed, naturally
+> shaped fingers. After a slight pause, the older silver-bearded man in the dark green flannel shirt
+> asks in a deep, gravelly, quiet voice, "You're really going, aren't you?" The same clock ticks and
+> the same birds chirp. The view cuts instantly to a tight close-up from a three-quarter angle of
+> only the young auburn-braided woman in the faded blue denim jacket, facing screen left and looking
+> into the eyes of the older man just off screen to the left, in the same farmhouse kitchen and the
+> same soft morning light, with the same tall sage-green wooden pantry cabinet and its two closed
+> doors softly out of focus behind the young woman. After a short pause, the young auburn-braided
+> woman in the faded blue denim jacket answers in a soft, clear, higher voice, "I leave on Friday."
+> Then the young auburn-braided woman closes her lips and holds still, her eyes still on the older
+> man, with natural facial proportions and smooth, subtle movement, as the same clock ticks and the
+> same birds chirp.
+
 ## Duration and settings to tell the user
 - Default to 5 seconds; 6 for dialogue with a pause. A brief that sets the length wins.
+- Coverage is 10 seconds at 540p with DFR on (tested on an RTX 3090; smaller cards may not manage
+  it). The 6-second and 2-shot limits below don't apply to it.
 - Don't recommend more than 6 seconds: 8 and longer can fail on local hardware. At 5 or 6 seconds
   write at most 2 shots and one or two short lines. If the user asks for 3 or 4 shots, write them
   with tiny actions and say they may feel rushed.

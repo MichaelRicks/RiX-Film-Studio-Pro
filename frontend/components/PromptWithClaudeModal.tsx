@@ -52,6 +52,12 @@ export interface PromptBrief {
   seconds: number | null
   // The user removed the first-frame image in this window: the prompt must stand on text alone.
   imageRemoved: boolean
+  // Coverage preset (new prompts only, never reference sheets): wide, medium and close-up of one
+  // scene in one 10-second render, with a set map. See the Coverage section of rix-prompt.
+  coverage: boolean
+  // The user's shot sizes for Coverage. null = not picked yet: text alone then uses the default
+  // order, while a first-frame image waits for the user to say what size it is.
+  coverageOrder: CoverageOrder | null
   // LoRAs selected in Create, with the user's character card for each (trigger word, looks).
   characterLoras: CharacterLora[]
 }
@@ -79,6 +85,39 @@ function characterLines(brief: PromptBrief): string[] {
 
 const LENGTHS = [5, 6, 8, 10] as const
 const DEFAULT_SECONDS = 5
+const COVERAGE_SECONDS = 10
+
+export type ShotSize = 'wide' | 'medium' | 'closeup'
+export type CoverageOrder = [ShotSize, ShotSize, ShotSize]
+const SHOT_SIZES: { id: ShotSize; label: string; words: string }[] = [
+  { id: 'wide', label: 'Wide', words: 'wide' },
+  { id: 'medium', label: 'Medium', words: 'medium' },
+  { id: 'closeup', label: 'Close-up', words: 'close-up' },
+]
+/** The order suggested once shot 1's size is known. The user can change shots 2 and 3. */
+const SUGGESTED_ORDER: Record<ShotSize, CoverageOrder> = {
+  wide: ['wide', 'medium', 'closeup'],
+  medium: ['medium', 'closeup', 'medium'],
+  closeup: ['closeup', 'medium', 'closeup'],
+}
+function coverageOrderOf(brief: PromptBrief): CoverageOrder | null {
+  return brief.coverageOrder ?? (brief.imagePath ? null : SUGGESTED_ORDER.wide)
+}
+const sizeWords = (v: ShotSize) => SHOT_SIZES.find(x => x.id === v)!.words
+/** What in this order has had little or no testing, in words for the person choosing it. */
+function orderNotes(order: CoverageOrder, hasImage: boolean, dialogue: boolean): string[] {
+  const notes: string[] = []
+  if (order[0] !== 'wide' && order.slice(1).includes('wide')) {
+    notes.push(`Experimental: a wide after a ${sizeWords(order[0])} ${hasImage ? 'start frame' : 'opening'} makes the model invent much more of the people and the room, so they may not match.`)
+  } else if (!hasImage && order[0] !== 'wide') {
+    notes.push('Experimental: starting close from text hides much of the room from the first shot.')
+  }
+  const speaking = order.filter(v => v !== 'wide').length
+  if (dialogue && speaking === 0) notes.push('Wides stay silent, so this order has no room for dialogue.')
+  else if (dialogue && speaking === 1) notes.push('Wides stay silent, so only one shot can carry a line.')
+  return notes
+}
+
 /** Most shots that still read at a given length (about 2.5 s or more per shot). */
 function maxShotsFor(seconds: number | null): ShotCount {
   if (seconds == null) return 4
@@ -87,9 +126,17 @@ function maxShotsFor(seconds: number | null): ShotCount {
   return 4
 }
 
+/** Coverage never applies to a revision or a reference sheet. */
+function usesCoverage(brief: PromptBrief): boolean {
+  return brief.coverage && brief.mode === 'new' && !(brief.imageKind === 'sheet' && !!brief.imagePath)
+}
+
 function lengthLines(brief: PromptBrief): string[] {
   const s = brief.seconds
   if (s == null) return []
+  if (usesCoverage(brief)) {
+    return [`Length: ${s} seconds total. Share the time according to my shot order and where the lines fall, as the Coverage section describes; a silent wide stays brief. Tell me to set the duration to ${s} s, with 540p and DFR on.`]
+  }
   return brief.mode === 'revise'
     ? [`Length: make it a ${s}-second clip. Fit the prompt to ${s} seconds: cut or merge shots and trim actions so everything finishes in time, at most ${maxShotsFor(s)} shots. This overrides keeping the shot count. Tell me to set the duration to ${s} s.`]
     : [`Length: ${s} seconds total. Fit every shot into ${s} seconds, about ${(s / Math.min(brief.shots, maxShotsFor(s))).toFixed(1)} s per shot, with actions small enough to finish in that time. Tell me to set the duration to ${s} s.`]
@@ -150,6 +197,12 @@ function buildReviseBrief(brief: PromptBrief): string {
   ].join('\n')
 }
 
+function coverageShotLines(brief: PromptBrief): string {
+  const order = coverageOrderOf(brief) ?? SUGGESTED_ORDER.wide
+  const list = order.map((v, i) => `${i + 1}. ${sizeWords(v)}${i === 0 && brief.imagePath ? ' (this is the first-frame image; I have labelled its size)' : ''}`).join(', ')
+  return `Shots: 3, as Coverage. Follow the "Coverage" section of the rix-prompt skill. My shot order, which you must use exactly (never add, drop, move or resize a shot): ${list}. Each new shot is a hard cut. Include the set map and consistent screen direction.`
+}
+
 export function buildPromptBrief(brief: PromptBrief): string {
   if (brief.mode === 'revise') return buildReviseBrief(brief)
   const sheet = brief.imageKind === 'sheet' && !!brief.imagePath
@@ -167,11 +220,15 @@ It is attached to the Ingredients IC-LoRA as an appearance reference ONLY. Follo
         : `Reference image (it becomes the first frame; look at it with inspect_media): ${brief.imagePath}`
       : 'Reference image: none. Write the prompt from the idea alone.',
     `Idea: ${brief.idea.trim() || (sheet ? '(none given: write one simple, quiet action for this character in the sheet\'s own setting, using only what is on the sheet)' : '(none given: pick a simple, fitting scene from the image)')}`,
-    brief.shots === 1
+    usesCoverage(brief)
+      ? coverageShotLines(brief)
+      : brief.shots === 1
       ? 'Shots: 1. Use the SINGLE-shot mode of rix-ingredients-prompt: one continuous shot, one camera, no cuts.'
       : `Shots: ${brief.shots}`,
     brief.dialogue
-      ? 'Dialogue: include a few short spoken lines if they suit the scene.'
+      ? usesCoverage(brief)
+        ? 'Dialogue: short spoken lines, at most one per shot and two in total, none in a wide. If my order leaves too few shots for the lines, tell me instead of changing the order.'
+        : 'Dialogue: include a few short spoken lines if they suit the scene.'
       : 'Dialogue: none. Sound and ambience only.',
     ...lookLines(brief, sheet),
     ...characterLines(brief),
@@ -228,7 +285,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
     imagePath, imageKind: ingredients ? 'sheet' : 'first-frame', ingredients, idea: '', shots: ingredients ? 1 : 2, dialogue: true,
     look: existingPrompt.trim() ? 'keep' : 'natural', flare: 0, existingPrompt,
     // A new prompt starts at 5 seconds; a revision keeps the current length.
-    seconds: existingPrompt.trim() ? null : DEFAULT_SECONDS, imageRemoved: false,
+    seconds: existingPrompt.trim() ? null : DEFAULT_SECONDS, imageRemoved: false, coverage: false, coverageOrder: null,
     characterLoras: (loras ?? []).map(l => ({ ...l, ...getLoraCard(l.ref) })),
   })
   const set = <K extends keyof PromptBrief>(k: K, v: PromptBrief[K]) => setBrief(b => ({ ...b, [k]: v }))
@@ -323,11 +380,28 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
     setBrief(b => ({ ...b, seconds: v, shots: Math.min(b.shots, maxShotsFor(v)) as ShotCount }))
     if (v != null) onPickSeconds?.(v)
   }
+  const coverage = usesCoverage(brief)
+  const toggleCoverage = (on: boolean) => {
+    const seconds = on ? COVERAGE_SECONDS : DEFAULT_SECONDS
+    setBrief(b => ({ ...b, coverage: on, seconds, shots: on ? 3 : 2 }))
+    onPickSeconds?.(seconds)
+  }
+  const order = coverageOrderOf(brief)
+  const needsOrder = coverage && !order
+  // Picking shot 1 brings in that size's suggested order; shots 2 and 3 change one at a time.
+  const pickShot = (i: number, v: ShotSize) => setBrief(b => {
+    const current = coverageOrderOf(b)
+    if (i === 0) return current?.[0] === v ? b : { ...b, coverageOrder: SUGGESTED_ORDER[v] }
+    if (!current) return b
+    const next: CoverageOrder = [...current]
+    next[i] = v
+    return { ...b, coverageOrder: next }
+  })
   const needsChange = revise && !brief.change.trim()
   const setMode = (m: 'new' | 'revise') => setBrief(b => {
     const seconds = m === 'revise' ? null : DEFAULT_SECONDS
     return {
-      ...b, mode: m, seconds, shots: Math.min(b.shots, maxShotsFor(seconds)) as ShotCount,
+      ...b, mode: m, seconds, coverage: false, shots: Math.min(b.shots, maxShotsFor(seconds)) as ShotCount,
       look: m === 'revise' ? 'keep' : (b.look === 'keep' ? 'natural' : b.look),
     }
   })
@@ -493,7 +567,13 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
               {brief.imagePath && !ingredients && (
                 <div className="flex gap-2">
                   {([['first-frame', 'First frame'], ['sheet', 'Reference sheet (Ingredients)']] as [ImageKind, string][]).map(([k, label]) => (
-                    <button key={k} onClick={() => setBrief(b => ({ ...b, imageKind: k, shots: k === 'sheet' ? 1 : (b.shots === 1 ? 2 : b.shots) }))}
+                    <button key={k} onClick={() => setBrief(b => {
+                      // Switching kind drops Coverage, and its 10-second length with it.
+                      if (k === b.imageKind) return b
+                      const seconds = b.coverage ? DEFAULT_SECONDS : b.seconds
+                      const shots = k === 'sheet' ? 1 : Math.min(b.shots === 1 ? 2 : b.shots, maxShotsFor(seconds))
+                      return { ...b, imageKind: k, coverage: false, seconds, shots: shots as ShotCount }
+                    })}
                       className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${
                         brief.imageKind === k ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.15)] text-white' : 'border-zinc-700 text-zinc-400 hover:text-white'
                       }`}
@@ -569,7 +649,50 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
               className={`${fieldCls} resize-none`} />
           </div>
 
-          <div>
+          {!sheetKind && (
+            <div>
+              <label className={labelCls}>Shot plan</label>
+              <div className="flex gap-2">
+                {([[false, 'Custom'], [true, 'Coverage']] as [boolean, string][]).map(([on, label]) => (
+                  <button key={label} onClick={() => { if (on !== brief.coverage) toggleCoverage(on) }}
+                    className={`flex-1 py-2 rounded-lg text-sm border transition-colors ${
+                      brief.coverage === on ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.15)] text-white' : 'border-zinc-700 text-zinc-400 hover:text-white'
+                    }`}
+                  >{label}</button>
+                ))}
+              </div>
+              {coverage && (
+                <div className="mt-2 space-y-2">
+                  {[0, 1, 2].map(i => (
+                    <div key={i} className="flex items-center gap-2">
+                      <span className="w-24 flex-shrink-0 text-xs text-zinc-400">
+                        {i === 0 && brief.imagePath ? 'Your image is' : `Shot ${i + 1}`}
+                      </span>
+                      {SHOT_SIZES.map(size => (
+                        <button key={size.id} type="button" onClick={() => pickShot(i, size.id)} disabled={i > 0 && !order}
+                          aria-pressed={order?.[i] === size.id}
+                          className={`flex-1 py-1.5 rounded-lg text-xs border transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                            order?.[i] === size.id ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.15)] text-white' : 'border-zinc-700 text-zinc-400 hover:text-white'
+                          }`}
+                        >{size.label}</button>
+                      ))}
+                    </div>
+                  ))}
+                  {needsOrder && (
+                    <p className="text-[11px] text-amber-300 leading-relaxed">Pick your image's shot size to continue. It becomes shot 1.</p>
+                  )}
+                  {order && orderNotes(order, !!brief.imagePath, brief.dialogue).map(note => (
+                    <p key={note} className="text-[11px] text-amber-300 leading-relaxed">{note}</p>
+                  ))}
+                  <p className="text-[11px] text-zinc-500 leading-relaxed">
+                    One 10-second render with hard cuts, in your order. Wides stay silent. Set <span className="text-zinc-300">540p</span> and turn <span className="text-zinc-300">DFR on</span>. Longer clips need a lot of GPU memory.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!coverage && (<div>
             <label className={labelCls}>Shots</label>
             <div className="flex gap-2">
               {((sheetKind ? [1, 2, 3, 4] : [2, 3, 4]) as ShotCount[]).map(n => (
@@ -586,11 +709,11 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
                 Multi-shot does not work well with the Ingredients IC-LoRA. Single shot is recommended.
               </p>
             )}
-          </div>
+          </div>)}
 
           </>)}
 
-          <div>
+          {!coverage && (<div>
             <label className={labelCls}>Length</label>
             <div className="flex gap-2">
               {([null, ...LENGTHS] as (number | null)[]).map(v => (
@@ -606,7 +729,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
                 ? (revise ? 'Keep the current length.' : 'Claude picks the length.')
                 : `Claude fits the prompt into ${brief.seconds} seconds and RiX's Duration is set to match.`}
             </p>
-          </div>
+          </div>)}
 
           <div>
             <label className={labelCls}>Look</label>
@@ -694,7 +817,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
             <>
               <button
                 onClick={writeHere}
-                disabled={!canRunHere || needsChange}
+                disabled={!canRunHere || needsChange || needsOrder}
                 className="w-full py-3 rounded-xl bg-[rgb(var(--accent))] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
               >
                 <Sparkles className="h-4 w-4" />
@@ -702,7 +825,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
               </button>
               <button
                 onClick={() => void openInClaude()}
-                disabled={!ready || opening || needsChange}
+                disabled={!ready || opening || needsChange || needsOrder}
                 className="w-full py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-300 text-sm flex items-center justify-center gap-2 transition-colors"
               >
                 {opening ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
