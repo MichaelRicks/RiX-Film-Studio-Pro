@@ -92,7 +92,7 @@ export function useVideoSaveMenu() {
             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
             onClick={() => { void saveVideoFile(menu.sourcePath, menu.name); setMenu(null) }}
           >
-            Save video
+            Save video as…
           </button>
           <button
             style={itemStyle}

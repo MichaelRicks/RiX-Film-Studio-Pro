@@ -110,7 +110,7 @@ import {
 import { lastFrameFromDuration, retimeKeyframesForSettings, type DraggedFrame } from '../lib/keyframe-timeline'
 import { useVideoSaveMenu } from '../components/useVideoSaveMenu'
 import { useImageSaveMenu } from '../components/useImageSaveMenu'
-import { saveToStudioAssets, saveVideoFile, saveImageFile } from '../lib/video-save-actions'
+import { saveToStudioAssets } from '../lib/video-save-actions'
 import { getStudioAssetsTarget } from '../lib/studio-assets-target'
 
 /** Real duration of a video file (seconds), or undefined if it can't be read. The
@@ -189,6 +189,7 @@ function AssetCard({
   selected = false,
   onToggleSelect,
   onSendToTimeline,
+  onSendToIngredients,
   aspectRatio,
   onMeasured,
 }: {
@@ -216,6 +217,8 @@ function AssetCard({
   selected?: boolean
   onToggleSelect?: () => void
   onSendToTimeline?: () => void
+  /** Images only: load this picture as the Ingredients reference sheet. */
+  onSendToIngredients?: () => void
 }) {
   const [timelineMenu, setTimelineMenu] = useState<{ x: number; y: number } | null>(null)
   useEffect(() => {
@@ -304,6 +307,15 @@ function AssetCard({
       style={{ left: timelineMenu.x, top: timelineMenu.y }}
       onClick={(e) => e.stopPropagation()}
     >
+      {onSendToIngredients && (
+        <button
+          onClick={() => { setTimelineMenu(null); onSendToIngredients() }}
+          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-zinc-200 hover:bg-zinc-800 hover:text-white"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Send to Ingredients
+        </button>
+      )}
       <button
         onClick={() => { setTimelineMenu(null); onSendToTimeline() }}
         className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-zinc-200 hover:bg-zinc-800 hover:text-white"
@@ -4656,6 +4668,18 @@ export function GenSpace() {
     setIcLoraPanelKey((prev) => prev + 1)
   }, [forceApiGenerations, canUseIcLora, restoreIcLoraRecipe])
 
+  // A reference sheet straight from the gallery into IC-LoRA with Ingredients selected, without
+  // saving it to Studio Assets first. The prompt box is left as it is.
+  const sendToIngredients = useCallback((imageAsset: Asset) => {
+    setActiveIcLoraSource(null)
+    setIcLoraInitial({ videoPath: imageAsset.path })
+    setIcLoraPanelKey((prev) => prev + 1)
+    // Same flags as the Ingredients button: select it, or open its download if it isn't installed.
+    wantIcLoraDefaultRef.current = true
+    showIngredientsDownloadRef.current = true
+    setMode('ic-lora')
+  }, [])
+
   const isRetakeMode = mode === 'retake'
   const isExtendMode = mode === 'extend'
   const isIcLoraMode = mode === 'ic-lora'
@@ -4927,6 +4951,7 @@ export function GenSpace() {
       aspectRatio={natural ? ratio : undefined}
       onMeasured={handleMediaMeasured}
       onSendToTimeline={() => sendToNewTimeline(new Set([asset.id]))}
+      onSendToIngredients={canUseIcLora && asset.type === 'image' ? () => sendToIngredients(asset) : undefined}
       onDelete={() => handleDelete(asset.id)}
       onPlay={() => setSelectedAsset(asset)}
       onDragStart={handleDragStart}
@@ -4954,7 +4979,7 @@ export function GenSpace() {
     // measuredRatiosVersion: bumps when measuredRatiosRef gains entries, so ratios are re-read.
     filteredAssets, bins, sendToNewTimeline, handleDelete, handleDragStart, handleCreateVideo, handleRegenerate,
     handleRetake, handleExtend, handleIcLora, forceApiGenerations, currentProjectId,
-    canEnhanceDetail, handleEnhanceClick,
+    canEnhanceDetail, handleEnhanceClick, canUseIcLora, sendToIngredients,
     toggleFavorite, updateAsset, setSelectedAsset, setCreatingTagFor,
     selectMode, selectedIds, toggleSelect, natural, handleMediaMeasured, measuredRatiosVersion,
   ])
@@ -5798,12 +5823,10 @@ export function GenSpace() {
                   <Trash2 className="h-6 w-6" />
                 </button>
                 <button
-                  onClick={() => {
-                    if (selectedAsset.type === 'video') void saveVideoFile(selectedAsset.path, selectedAsset.prompt)
-                    else void saveImageFile(selectedAsset.path, selectedAsset.prompt)
-                  }}
+                  onClick={() => { void saveToStudioAssets(selectedAsset.path, selectedAsset.prompt) }}
                   className="p-2 rounded-md text-zinc-400 hover:text-white transition-colors"
-                  title={selectedAsset.type === 'video' ? 'Save video…' : 'Save image…'}
+                  title="Save to Studio Assets (right-click the picture to save somewhere else)"
+                  aria-label="Save to Studio Assets"
                 >
                   <Download className="h-6 w-6" />
                 </button>
@@ -5850,6 +5873,9 @@ export function GenSpace() {
                 onContextMenu={(e) => onImageSaveContextMenu(e, {
                   sourcePath: selectedAsset.path,
                   name: selectedAsset.prompt,
+                  onSendToIngredients: canUseIcLora
+                    ? () => { const a = selectedAsset; setSelectedAsset(null); sendToIngredients(a) }
+                    : undefined,
                   onRegenerate: canRegenerateAsset(selectedAsset)
                     ? () => { setSelectedAsset(null); handleRegenerate(selectedAsset) }
                     : undefined,

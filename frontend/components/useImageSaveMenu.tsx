@@ -14,6 +14,8 @@ interface MenuState {
   name?: string
   /** Optional: restore this generation's recipe into Gen Space. */
   onRegenerate?: () => void
+  /** Optional: load this picture as the Ingredients reference sheet. */
+  onSendToIngredients?: () => void
 }
 
 const MENU_W = 168
@@ -26,13 +28,13 @@ export function useImageSaveMenu() {
   const onContextMenu = useCallback(
     (
       e: React.MouseEvent<HTMLImageElement>,
-      opts: { sourcePath: string; name?: string; onRegenerate?: () => void },
+      opts: { sourcePath: string; name?: string; onRegenerate?: () => void; onSendToIngredients?: () => void },
     ) => {
       e.preventDefault()
-      const height = MENU_H + (opts.onRegenerate ? ITEM_H : 0)
+      const height = MENU_H + (opts.onRegenerate ? ITEM_H : 0) + (opts.onSendToIngredients ? ITEM_H : 0)
       const x = Math.min(e.clientX, window.innerWidth - MENU_W - 8)
       const y = Math.min(e.clientY, window.innerHeight - height - 8)
-      setMenu({ x, y, sourcePath: opts.sourcePath, name: opts.name, onRegenerate: opts.onRegenerate })
+      setMenu({ x, y, ...opts })
     },
     [],
   )
@@ -78,13 +80,23 @@ export function useImageSaveMenu() {
                 Regenerate
               </button>
             )}
+            {menu.onSendToIngredients && (
+              <button
+                style={itemStyle}
+                onMouseEnter={(e) => (e.currentTarget.style.background = '#27272a')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                onClick={() => { menu.onSendToIngredients?.(); setMenu(null) }}
+              >
+                Send to Ingredients
+              </button>
+            )}
             <button
               style={itemStyle}
               onMouseEnter={(e) => (e.currentTarget.style.background = '#27272a')}
               onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
               onClick={() => { void saveImageFile(menu.sourcePath, menu.name); setMenu(null) }}
             >
-              Save image
+              Save image as…
             </button>
           </div>
         </>,
