@@ -60,7 +60,7 @@ class ImageGenerationHandler(StateHandlerBase):
             height = (req.height // 16) * 16
             num_images = max(1, min(12, req.numImages))
 
-            seed = self._resolve_seed()
+            seed = req.seed if req.seed is not None else self._resolve_seed()
             use_fal_api = should_image_generate_with_fal_api(
                 force_api_generations=self.config.force_api_generations,
                 settings=self.state.app_settings,

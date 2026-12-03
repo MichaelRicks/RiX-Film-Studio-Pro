@@ -961,6 +961,17 @@
               }
             ]
           },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
           "video_path": {
             "title": "Video Path",
             "type": "string"
@@ -1108,6 +1119,17 @@
             "minLength": 1,
             "title": "Prompt",
             "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           },
           "strength": {
             "default": 0.6,
@@ -2333,6 +2355,17 @@
               }
             ],
             "title": "Resolution Factor"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           },
           "skip_stage_2": {
             "anyOf": [
@@ -4065,6 +4098,17 @@
                 "type": "null"
               }
             ]
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           },
           "start_time": {
             "title": "Start Time",

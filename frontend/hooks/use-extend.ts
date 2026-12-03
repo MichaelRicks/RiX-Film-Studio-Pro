@@ -18,6 +18,7 @@ export interface ExtendSubmitParams {
   mode: ExtendDirection
   resolution?: { width: number; height: number }
   model: RetakeExtendModel
+  seed?: number
 }
 
 export interface ExtendResult {
@@ -61,6 +62,7 @@ export function useExtend() {
         mode: params.mode,
         resolution: params.resolution,
         model: params.model,
+        seed: params.seed,
       })
 
       if (!result.ok) {

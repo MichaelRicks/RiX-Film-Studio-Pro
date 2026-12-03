@@ -11,6 +11,8 @@ export interface RegenJob {
   /** What the panel shows for the job. */
   label: string
   params: GenerationParams
+  /** Picked when the job was queued (see lib/job-seed). */
+  seed: number
 }
 
 let nextJobNumber = 1

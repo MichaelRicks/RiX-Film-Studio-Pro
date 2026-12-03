@@ -7,7 +7,7 @@ const params = (prompt: string) => ({
   fps: 24, audio: false, cameraMotion: 'none',
 })
 const job = (assetId: string, prompt = 'p', clipId?: string) =>
-  makeRegenJob({ assetId, clipId, label: assetId, params: params(prompt) })
+  makeRegenJob({ assetId, clipId, label: assetId, params: params(prompt), seed: 1 })
 const order = (q: { assetId: string }[]) => q.map(j => j.assetId).join(',')
 
 describe('regen queue', () => {

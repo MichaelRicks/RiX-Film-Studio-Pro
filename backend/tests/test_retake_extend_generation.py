@@ -176,3 +176,24 @@ def test_retake_on_2_5_does_not_rebuild_pipeline_after_2_3(
         message="Retake is not supported for the active LTX model.",
     )
     assert len(fake_services.retake_pipeline.create_calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("url", "body", "calls"),
+    [
+        ("/api/retake", {"start_time": 1.0, "duration": 2.0}, "generate_calls"),
+        ("/api/extend", {"duration": 4.0, "mode": "end"}, "extend_calls"),
+    ],
+)
+def test_local_request_seed_wins_over_current_settings(
+    client, test_state, create_fake_model_files, fake_services, url: str, body: dict[str, object], calls: str
+) -> None:
+    _install_local(test_state, create_fake_model_files, _LOCAL_2_3)
+    test_state.state.app_settings.seed_locked = True
+    test_state.state.app_settings.locked_seed = 999
+    video_path = _make_valid_video(test_state)
+
+    r = client.post(url, json={**body, "video_path": video_path, "prompt": "test", "seed": 123})
+
+    assert r.status_code == 200
+    assert getattr(fake_services.retake_pipeline, calls)[-1]["seed"] == 123

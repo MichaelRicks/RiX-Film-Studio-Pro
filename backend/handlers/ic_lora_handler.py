@@ -390,7 +390,7 @@ class IcLoraHandler(StateHandlerBase):
                     if ic_lora.allows_reference_image
                     else []
                 )
-                seed = self._resolve_seed()
+                seed = req.seed if req.seed is not None else self._resolve_seed()
                 with log_heartbeat("ic-lora inference"):
                     ic_state.pipeline.generate(
                         prompt=req.prompt,
@@ -602,7 +602,7 @@ class IcLoraHandler(StateHandlerBase):
                         "[ic-lora] %d frames: (frames-1) %% 8 != 0 — pipeline may pad/trim and output could glitch.",
                         frame_count,
                     )
-                seed = self._resolve_seed()
+                seed = req.seed if req.seed is not None else self._resolve_seed()
                 logger.info(
                     "[ic-lora] run: lora=%s strength=%.2f skip_stage_2=%s res_factor=%.2f audio=%s enhance=%s "
                     "seed=%d -> target %dx%d x %d frames @%gfps | prompt_len=%d",

@@ -32,6 +32,8 @@ export interface GenerationSettings {
   loras?: LoraSelection[]
   /** Local DFR detail pass. Only set when the run's inputs support it. */
   useDfr?: boolean
+  /** Picked at the click (see lib/job-seed). Unset: the backend resolves it when the job starts. */
+  seed?: number
   // Image-specific settings
   imageResolution: string
   imageAspectRatio: string

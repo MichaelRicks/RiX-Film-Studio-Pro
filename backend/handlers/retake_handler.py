@@ -100,6 +100,7 @@ class RetakeHandler(StateHandlerBase):
             prompt=prompt,
             mode=mode,
             resolution=req.resolution,
+            requested_seed=req.seed,
         )
 
     def _run_api_retake(
@@ -178,6 +179,7 @@ class RetakeHandler(StateHandlerBase):
         prompt: str,
         mode: RetakeMode,
         resolution: TargetResolution | None,
+        requested_seed: int | None,
     ) -> RetakeResponse:
         with self._generation.reserved_generation_start():
 
@@ -198,7 +200,7 @@ class RetakeHandler(StateHandlerBase):
                 raise HTTPError(400, str(exc)) from exc
 
             generation_id = uuid.uuid4().hex[:8]
-            seed = self._resolve_seed()
+            seed = requested_seed if requested_seed is not None else self._resolve_seed()
             output_path = self.config.outputs_dir / f"retake_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{generation_id}.mp4"
             regenerate_video, regenerate_audio = self._resolve_retake_mode(mode)
 

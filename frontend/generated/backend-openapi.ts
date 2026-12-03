@@ -1050,6 +1050,8 @@ export interface components {
              */
             prompt: string;
             resolution?: components["schemas"]["TargetResolution"] | null;
+            /** Seed */
+            seed?: number | null;
             /** Video Path */
             video_path: string;
         };
@@ -1119,6 +1121,8 @@ export interface components {
             numSteps: number;
             /** Prompt */
             prompt: string;
+            /** Seed */
+            seed?: number | null;
             /**
              * Strength
              * @default 0.6
@@ -1567,6 +1571,8 @@ export interface components {
             resolution?: components["schemas"]["TargetResolution"] | null;
             /** Resolution Factor */
             resolution_factor?: number | null;
+            /** Seed */
+            seed?: number | null;
             /** Skip Stage 2 */
             skip_stage_2?: boolean | null;
             /** Use Lora In Stage 2 */
@@ -2195,6 +2201,8 @@ export interface components {
              */
             prompt: string;
             resolution?: components["schemas"]["TargetResolution"] | null;
+            /** Seed */
+            seed?: number | null;
             /** Start Time */
             start_time: number;
             /** Video Path */

@@ -8,6 +8,8 @@ import { fromPersistedKeyframes, type KeyframeItem } from '../../lib/multi-keyfr
 import { addVisualAssetToProject } from '../../lib/asset-copy'
 import { pathToFileUrl } from '../../lib/file-url'
 import { frameSeedFromVideo } from '../../lib/video-frame-seed'
+import { pickJobSeed } from '../../lib/job-seed'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useGlobalGenerationLock } from '../../hooks/use-global-generation-lock'
 import { probeVideoDuration } from '../../lib/probe-video-duration'
 import { ApiClient } from '../../lib/api-client'
@@ -152,6 +154,7 @@ export interface UseRegenerationParams {
 }
 
 export function useRegeneration(params: UseRegenerationParams) {
+  const { settings: appSettings } = useAppSettings()
   const {
     projectId,
     regenGenerate,
@@ -234,7 +237,8 @@ export function useRegeneration(params: UseRegenerationParams) {
   }, [assets, clips])
 
   // `override` is what the Regenerate dialog collected; without it the asset's stored settings run as they are.
-  const runRegeneration = useCallback(async (assetId: string, clipId?: string, override?: GenerationParams) => {
+  // `queuedSeed` is set for a job that waited in line; otherwise the backend resolves the seed now.
+  const runRegeneration = useCallback(async (assetId: string, clipId?: string, override?: GenerationParams, queuedSeed?: number) => {
     if (!projectId || isRegenerating) return
     const asset = assets.find(candidate => candidate.id === assetId)
     if (!asset) return
@@ -279,6 +283,7 @@ export function useRegeneration(params: UseRegenerationParams) {
         imageAspectRatio: generationParams.imageAspectRatio || '16:9',
         imageSteps: generationParams.imageSteps || 4,
         variations: 1,
+        seed: queuedSeed,
       })
       return
     }
@@ -302,6 +307,7 @@ export function useRegeneration(params: UseRegenerationParams) {
         imageSteps: generationParams.imageSteps || 8,
         imageEditStrength: generationParams.imageEditStrength,
         variations: 1,
+        seed: queuedSeed,
       }, generationParams.inputImageUrl)
       return
     }
@@ -320,6 +326,7 @@ export function useRegeneration(params: UseRegenerationParams) {
       imageResolution: '1080p',
       imageAspectRatio: generationParams.imageAspectRatio || '16:9',
       imageSteps: generationParams.imageSteps || 4,
+      seed: queuedSeed,
       // Local LoRA refs are filesystem paths the cloud API can't resolve.
       loras: !shouldVideoGenerateWithLtxApi ? generationParams.loras : undefined,
       useDfr: !shouldVideoGenerateWithLtxApi
@@ -368,7 +375,7 @@ export function useRegeneration(params: UseRegenerationParams) {
       if (busy) {
         // Only a shot with stored settings can wait its turn; there is nothing to freeze otherwise.
         if (options?.quick && stored && stored.mode !== 'retake' && stored.mode !== 'ic-lora') {
-          setRegenQueue(prev => enqueueRegen(prev, makeRegenJob({ assetId, clipId, label: jobLabel(asset, stored.prompt), params: stored })))
+          setRegenQueue(prev => enqueueRegen(prev, makeRegenJob({ assetId, clipId, label: jobLabel(asset, stored.prompt), params: stored, seed: pickJobSeed(appSettings) })))
         }
         return
       }
@@ -428,7 +435,7 @@ export function useRegeneration(params: UseRegenerationParams) {
         }
       })
     })
-  }, [assets, busy, clips, projectId, runRegeneration, suggestParams])
+  }, [appSettings, assets, busy, clips, projectId, runRegeneration, suggestParams])
 
   // Another shot is rendering (or waiting), so this one joins the line with its settings frozen.
   const confirmRegenerate = useCallback(async (chosen: GenerationParams) => {
@@ -450,11 +457,12 @@ export function useRegeneration(params: UseRegenerationParams) {
         clipId: current.clipId,
         label: jobLabel(asset, params.prompt),
         params,
+        seed: pickJobSeed(appSettings),
       })))
       return
     }
     void runRegeneration(current.assetId, current.clipId, params)
-  }, [assets, busy, projectId, regenDialog, runRegeneration])
+  }, [appSettings, assets, busy, projectId, regenDialog, runRegeneration])
 
   const removeFromRegenQueue = useCallback((id: string) => setRegenQueue(prev => removeRegen(prev, id)), [])
   const moveInRegenQueue = useCallback(
@@ -475,7 +483,7 @@ export function useRegeneration(params: UseRegenerationParams) {
     if (regenError || regenerationPreError) return
     const [next, ...rest] = regenQueue
     setRegenQueue(rest)
-    void runRegeneration(next.assetId, next.clipId, next.params)
+    void runRegeneration(next.assetId, next.clipId, next.params, next.seed)
   }, [regenQueue, isRegenerating, regeneratingAssetId, slotHeldElsewhere, regenVideoPath, regenImagePath, regenError, regenerationPreError, runRegeneration])
 
   const handleCancelRegeneration = useCallback(() => {

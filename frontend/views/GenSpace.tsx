@@ -112,6 +112,7 @@ import { useVideoSaveMenu } from '../components/useVideoSaveMenu'
 import { useImageSaveMenu } from '../components/useImageSaveMenu'
 import { saveToStudioAssets } from '../lib/video-save-actions'
 import { getStudioAssetsTarget } from '../lib/studio-assets-target'
+import { pickJobSeed } from '../lib/job-seed'
 
 /** Real duration of a video file (seconds), or undefined if it can't be read. The
  *  requested generation length is not it: a trimmed continuation is a frame short. */
@@ -4100,15 +4101,18 @@ export function GenSpace() {
 
   const startEnhanceDetail = async (source: Asset, method: EnhanceMethod, scale: EnhanceScale) => {
     setEnhanceTarget(null)
+    const seed = pickJobSeed(appSettings)
     await startOrQueue(queueLabel('Enhance', source.prompt), async () => {
       enhanceSubmissionRef.current = { source, method, scale }
       // If the project is left mid-run, the result is still imported as a video clip.
       await writeRecoveryContext({ prompt: source.prompt })
-      void submitEnhanceDetail({ videoPath: source.path, prompt: source.prompt, method, scale })
+      void submitEnhanceDetail({ videoPath: source.path, prompt: source.prompt, method, scale, seed })
     })
   }
 
   const handleGenerate = async () => {
+    // Read now, not when the job leaves the queue.
+    const seed = pickJobSeed(appSettings)
     if (mode === 'ic-lora') {
       if ((!prompt.trim() && !promptOptional) || !icLoraInput.videoPath || !icLoraInput.ready) return
       const icVideoPath = icLoraInput.videoPath
@@ -4138,6 +4142,7 @@ export function GenSpace() {
             conditioningType: 'custom',
             conditioningStrength: icLoraStrength,
             prompt,
+            seed,
             icLoraId: selectedIcLora.id,
             variantId: selectedIcLoraVariantId ?? undefined,
             inputPath: icVideoPath,
@@ -4182,6 +4187,7 @@ export function GenSpace() {
           conditioningType: icLoraCondType,
           conditioningStrength: icLoraStrength,
           prompt,
+          seed,
           customLoraRef: isCustomIcLora ? icLoraCustomRef ?? undefined : undefined,
           controlVideoPath: isCustomIcLora ? icVideoPath : undefined,
           skipStage2: icLoraSkipStage2,
@@ -4219,6 +4225,7 @@ export function GenSpace() {
           mode: 'replace_audio_and_video',
           resolution: resolveResolution(retakeResolutionOpts, retakeResolutionKey),
           model: retakeModel,
+          seed,
         })
       })
       return
@@ -4246,6 +4253,7 @@ export function GenSpace() {
           mode: extendDirection,
           resolution: resolveResolution(extendResolutionOpts, extendResolutionKey),
           model: extendModel,
+          seed,
         })
       })
       return
@@ -4273,6 +4281,7 @@ export function GenSpace() {
         variations: settings.variations,
         imageEditStrength: settings.imageEditStrength,
         imageVariation: settings.imageVariation,
+        seed,
       }
       const modelLabel = resolvePipelineDisplayName(videoModelSpecs, imageSettings.model) ?? undefined
       await startOrQueue(queueLabel(editSource ? 'Image edit' : 'Image', prompt), async () => {
@@ -4318,6 +4327,7 @@ export function GenSpace() {
             ? selectedLoras
             : undefined,
           useDfr: useDfr || undefined,
+          seed,
       }
       const baseModelLabel = resolvePipelineDisplayName(videoModelSpecs, genSettings.model) ?? undefined
       // Shown on the clip, so DFR and non-DFR renders can be told apart.

@@ -77,6 +77,33 @@ class TestIcLoraExtractConditioning:
         assert_http_error(response, status_code=409, code="NO_DOWNLOADED_LTX_MODEL")
 
 
+class TestIcLoraSeed:
+    def test_request_seed_wins_over_current_settings(
+        self, client, test_state, fake_services, create_fake_model_files, create_fake_ic_lora_files
+    ):
+        _install_ic_lora_capable_model(create_fake_model_files, create_fake_ic_lora_files)
+        test_state.state.app_settings.use_local_text_encoder = True
+        test_state.state.app_settings.seed_locked = True
+        test_state.state.app_settings.locked_seed = 999
+
+        video_path = test_state.config.outputs_dir / "test_video.mp4"
+        video_path.write_bytes(b"\x00" * 100)
+        test_state.video_processor.register_video(str(video_path), FakeCapture(frames=["frame-a", "frame-b"]))
+
+        response = client.post(
+            "/api/ic-lora/generate",
+            json={
+                "video_path": str(video_path),
+                "conditioning_type": "canny",
+                "prompt": "test prompt",
+                "images": [],
+                "seed": 123,
+            },
+        )
+        assert response.status_code == 200
+        assert fake_services.ic_lora_pipeline.generate_calls[-1]["seed"] == 123
+
+
 class TestIcLoraGenerate:
     def test_happy_path(self, client, test_state, create_fake_model_files, create_fake_ic_lora_files):
         _install_ic_lora_capable_model(create_fake_model_files, create_fake_ic_lora_files)

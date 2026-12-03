@@ -102,7 +102,12 @@ class ExtendHandler(StateHandlerBase):
             )
 
         return self._run_local_extend(
-            video_file=video_file, duration=duration, prompt=prompt, mode=mode, resolution=req.resolution
+            video_file=video_file,
+            duration=duration,
+            prompt=prompt,
+            mode=mode,
+            resolution=req.resolution,
+            requested_seed=req.seed,
         )
 
     def _run_api_extend(
@@ -177,6 +182,7 @@ class ExtendHandler(StateHandlerBase):
         prompt: str,
         mode: ExtendMode,
         resolution: TargetResolution | None,
+        requested_seed: int | None,
     ) -> ExtendResponse:
         with self._generation.reserved_generation_start():
 
@@ -191,7 +197,7 @@ class ExtendHandler(StateHandlerBase):
                 raise HTTPError(400, str(exc)) from exc
 
             generation_id = uuid.uuid4().hex[:8]
-            seed = self._resolve_seed()
+            seed = requested_seed if requested_seed is not None else self._resolve_seed()
             output_path = self.config.outputs_dir / f"extend_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{generation_id}.mp4"
 
             try:

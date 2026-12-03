@@ -277,6 +277,9 @@ export function useGeneration(): UseGenerationReturn {
         if (settings.useDfr) {
           body.useDfr = true
         }
+        if (settings.seed != null) {
+          body.seed = settings.seed
+        }
         if (settings.loras?.length) {
           body.loras = settings.loras.map(l => ({ ref: l.ref, scale: l.scale }))
         }
@@ -514,6 +517,7 @@ export function useGeneration(): UseGenerationReturn {
           // Z-Image text-to-image only; the backend ignores it for Krea 2 and edits.
           variation: isEditing ? 0 : (settings.imageVariation ?? 0),
           ...(isEditing ? { imagePath: editSource } : {}),
+          seed: settings.seed,
         }
         const result = await ApiClient.generateImage(imageRequest)
 

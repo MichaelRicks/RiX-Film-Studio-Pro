@@ -30,6 +30,7 @@ export interface RetakeSubmitParams {
   mode: RetakeMode
   resolution?: { width: number; height: number }
   model: RetakeExtendModel
+  seed?: number
 }
 
 export interface RetakeResult {
@@ -74,6 +75,7 @@ export function useRetake() {
         mode: params.mode,
         resolution: params.resolution,
         model: params.model,
+        seed: params.seed,
       })
 
       if (!result.ok) {

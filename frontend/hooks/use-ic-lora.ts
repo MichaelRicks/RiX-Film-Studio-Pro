@@ -47,6 +47,7 @@ export interface IcLoraSubmitParams {
   // Optional reference image for catalog IC-LoRAs that opt in (allows_reference_image).
   // Sent as image conditioning at frame 0, strength 1.0.
   referenceImagePath?: string
+  seed?: number
 }
 
 export interface IcLoraResult {
@@ -108,6 +109,7 @@ export function useIcLora() {
         input_path: params.inputPath,
         control_values: params.controlValues,
         outpaint_pads: params.outpaintPads,
+        seed: params.seed,
         images: params.referenceImagePath
           ? [{ path: params.referenceImagePath, frame: 0, strength: 1.0 }]
           : [],

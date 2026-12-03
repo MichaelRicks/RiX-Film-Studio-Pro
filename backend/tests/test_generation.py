@@ -637,6 +637,20 @@ class TestGenerate:
         pipeline = fake_services.fast_video_pipeline
         assert pipeline.generate_calls[0]["seed"] == 123
 
+    def test_request_seed_wins_over_current_settings(
+        self, client, test_state, fake_services, create_fake_model_files
+    ):
+        # A queued job sends the seed it was queued with; the settings may have changed since.
+        create_fake_model_files()
+        _enable_local_text_encoding(test_state)
+        test_state.state.app_settings.seed_locked = True
+        test_state.state.app_settings.locked_seed = 999
+
+        r = client.post("/api/generate", json={**_T2V_JSON, "seed": 123})
+        assert r.status_code == 200
+
+        assert fake_services.fast_video_pipeline.generate_calls[0]["seed"] == 123
+
     def test_error_sets_generation_error(self, client, test_state, fake_services, create_fake_model_files):
         create_fake_model_files()
         _enable_local_text_encoding(test_state)
@@ -2403,6 +2417,14 @@ class TestGenerateImage:
         r = client.post("/api/generate-image", json={"prompt": "test", "variation": 0.4})
         assert r.status_code == 200
         assert fake_services.image_generation_pipeline.generate_calls[0]["variation"] == 0.4
+
+    def test_request_seed_wins_over_current_settings(self, client, test_state, fake_services, create_fake_model_files):
+        create_fake_model_files(include_zit=True)
+        test_state.state.app_settings.seed_locked = True
+        test_state.state.app_settings.locked_seed = 999
+        r = client.post("/api/generate-image", json={"prompt": "test", "seed": 123})
+        assert r.status_code == 200
+        assert fake_services.image_generation_pipeline.generate_calls[0]["seed"] == 123
 
     def test_variation_defaults_off_and_is_bounded(self, client, fake_services, create_fake_model_files):
         create_fake_model_files(include_zit=True)

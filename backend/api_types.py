@@ -522,6 +522,8 @@ class GenerateImageRequest(BaseModel):
     strength: float = Field(default=0.6, ge=0.0, le=1.0)
     # Z-Image text-to-image only: 0 = off, 1 = max composition variety across seeds.
     variation: float = Field(default=0.0, ge=0.0, le=1.0)
+    # Picked when the job is queued, so a waiting job is not affected by later seed changes.
+    seed: int | None = None
 
 
 def _default_model_types() -> set[ModelCheckpointID]:
@@ -602,6 +604,8 @@ class RetakeRequest(BaseModel):
     resolution: TargetResolution | None = None
     # API-mode only; ignored for local generation (there is no local model choice).
     model: RetakeExtendModel = "pro"
+    # Picked when the job is queued, so a waiting job is not affected by later seed changes.
+    seed: int | None = None
 
 
 ExtendMode: TypeAlias = Literal["start", "end"]
@@ -619,6 +623,8 @@ class ExtendRequest(BaseModel):
     resolution: TargetResolution | None = None
     # API-mode only; ignored for local generation (there is no local model choice).
     model: RetakeExtendModel = "pro"
+    # Picked when the job is queued, so a waiting job is not affected by later seed changes.
+    seed: int | None = None
 
 
 # Extend returns the same shapes as retake (video file, remote payload, or cancelled).
@@ -705,6 +711,8 @@ class OutpaintPads(BaseModel):
 
 class IcLoraGenerateRequest(BaseModel):
     model_config = ConfigDict(strict=True)
+    # Picked when the job is queued, so a waiting job is not affected by later seed changes.
+    seed: int | None = None
     # Optional: not required in IC-LoRA mode (input comes via input_path).
     video_path: str = ""
     conditioning_type: IcLoraGenerateConditioning
