@@ -125,6 +125,11 @@ inherit it too.
 ### B. Krea 2 Turbo (second image model)
 Self-hosted Krea 2 Turbo alongside Z-Image-Turbo, NF4-quantized with a disk cache.
 
+Off in release builds because of the model license. Dev builds always offer it; an installed
+build offers it only when the `RIX_ENABLE_KREA2=1` environment variable is set on that machine
+(`RuntimeConfig.krea2_enabled`, reported to the frontend by `/api/runtime-policy`). The
+weights are not downloadable in-app and must already be in `<models dir>/Krea-2-Turbo`.
+
 - **New:** `backend/services/image_generation_pipeline/krea2_*`
 - **Modified:** `backend/api_types.py` (`ModelCheckpointID`, `ImageGenerationModelCheckpointID`),
   `backend/runtime_config/model_download_specs.py`, `backend/handlers/image_generation_handler.py`,

@@ -2439,6 +2439,16 @@ class TestGenerateImage:
         assert "KREA_2_DEV_ONLY" in r.text
         assert fake_services.image_generation_pipeline.generate_calls == []
 
+    def test_krea2_allowed_when_unlocked(self, client, test_state, fake_services, create_fake_model_files):
+        create_fake_model_files(include_zit=True)
+        krea_dir = resolve_model_path(test_state.config.default_models_dir, "krea-2-turbo")
+        krea_dir.mkdir(parents=True, exist_ok=True)
+        (krea_dir / "model.safetensors").write_bytes(b"\x00" * 1024)
+        test_state.config.krea2_unlocked = True
+        r = client.post("/api/generate-image", json={"prompt": "test", "model": "krea-2-turbo"})
+        assert r.status_code == 200
+        assert len(fake_services.image_generation_pipeline.generate_calls) == 1
+
     def test_krea2_allowed_in_dev_mode(self, client, test_state, fake_services, create_fake_model_files):
         create_fake_model_files(include_zit=True)
         krea_dir = resolve_model_path(test_state.config.default_models_dir, "krea-2-turbo")

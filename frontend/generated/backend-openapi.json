@@ -4151,10 +4151,15 @@
           "force_api_generations": {
             "title": "Force Api Generations",
             "type": "boolean"
+          },
+          "krea2_enabled": {
+            "title": "Krea2 Enabled",
+            "type": "boolean"
           }
         },
         "required": [
-          "force_api_generations"
+          "force_api_generations",
+          "krea2_enabled"
         ],
         "title": "RuntimePolicyResponse",
         "type": "object"

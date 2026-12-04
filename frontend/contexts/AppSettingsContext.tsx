@@ -63,6 +63,8 @@ interface AppSettingsContextValue {
   saveFalApiKey: (value: string) => Promise<void>
   saveGeminiApiKey: (value: string) => Promise<void>
   forceApiGenerations: boolean
+  // FORK: true in dev builds, or when this machine opted in to Krea 2.
+  krea2Enabled: boolean
   shouldVideoGenerateWithLtxApi: boolean
   shouldImageGenerateWithFalApi: boolean
   cudaAvailable: boolean
@@ -117,6 +119,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false)
   const [runtimePolicyLoaded, setRuntimePolicyLoaded] = useState(false)
   const [forceApiGenerations, setForceApiGenerations] = useState(true)
+  const [krea2Enabled, setKrea2Enabled] = useState(false)
   const [cudaAvailable, setCudaAvailable] = useState(false)
   const [backendProcessStatus, setBackendProcessStatus] = useState<BackendProcessStatus | null>(null)
   const [modelsVersion, setModelsVersion] = useState(0)
@@ -143,6 +146,9 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       }
 
       const payload = result.data as RuntimePolicyPayload
+      if (!cancelled) {
+        setKrea2Enabled(payload.krea2_enabled === true)
+      }
       if (typeof payload.force_api_generations !== 'boolean') {
         if (!cancelled) {
           setForceApiGenerations(true)
@@ -309,13 +315,14 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       saveFalApiKey,
       saveGeminiApiKey,
       forceApiGenerations,
+      krea2Enabled,
       shouldVideoGenerateWithLtxApi,
       shouldImageGenerateWithFalApi,
       cudaAvailable,
       modelsVersion,
       notifyModelsChanged,
     }),
-    [cudaAvailable, forceApiGenerations, isLoaded, modelsVersion, notifyModelsChanged, refreshSettings, runtimePolicyLoaded, saveFalApiKey, saveGeminiApiKey, saveLtxApiKey, settings, shouldVideoGenerateWithLtxApi, shouldImageGenerateWithFalApi, updateSettings],
+    [cudaAvailable, forceApiGenerations, isLoaded, krea2Enabled, modelsVersion, notifyModelsChanged, refreshSettings, runtimePolicyLoaded, saveFalApiKey, saveGeminiApiKey, saveLtxApiKey, settings, shouldVideoGenerateWithLtxApi, shouldImageGenerateWithFalApi, updateSettings],
   )
 
   return <AppSettingsContext.Provider value={contextValue}>{children}</AppSettingsContext.Provider>

@@ -109,6 +109,7 @@ class MpsMemoryResponse(BaseModel):
 
 class RuntimePolicyResponse(BaseModel):
     force_api_generations: bool
+    krea2_enabled: bool
 
 
 class GenerationProgressResponse(BaseModel):

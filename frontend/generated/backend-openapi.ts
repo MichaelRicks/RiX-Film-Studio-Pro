@@ -2222,6 +2222,8 @@ export interface components {
         RuntimePolicyResponse: {
             /** Force Api Generations */
             force_api_generations: boolean;
+            /** Krea2 Enabled */
+            krea2_enabled: boolean;
         };
         /** SetActiveLtxModelRequest */
         SetActiveLtxModelRequest: {

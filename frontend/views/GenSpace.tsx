@@ -686,12 +686,11 @@ const IMAGE_STEPS_EDIT = 8
 // FORK: Krea 2 Turbo (FLUX-family, ~4s/step in NF4) runs heavier than Z-Image.
 // 6 steps trades a little detail for ~25% faster renders; tune to taste.
 const IMAGE_STEPS_KREA2 = 6
-// FORK: Krea 2 is dev-only (license requires deployer content filters + forbids removing
-// its safety tuning); release builds offer Z-Image only. Backend enforces the same rule.
-const KREA2_ENABLED = import.meta.env.DEV
+// FORK: Krea 2 is off by default (its license requires deployer content filters); the
+// backend says whether this machine may use it, and enforces the same rule.
 type ImageModelId = 'z-image-turbo' | 'krea-2-turbo'
-const allowedImageModel = (model: string | undefined): ImageModelId =>
-  model === 'krea-2-turbo' && KREA2_ENABLED ? 'krea-2-turbo' : 'z-image-turbo'
+const allowedImageModel = (model: string | undefined, krea2Enabled: boolean): ImageModelId =>
+  model === 'krea-2-turbo' && krea2Enabled ? 'krea-2-turbo' : 'z-image-turbo'
 
 // Multi-select LoRA picker with a per-LoRA strength slider.
 function LoRAPicker({
@@ -1034,6 +1033,7 @@ function PromptBar({
   allowUltrawideVideo?: boolean
   lastSeed?: number | null
 }) {
+  const { krea2Enabled } = useAppSettings()
   const enhanceDisabled = (!canEnhancePrompt && !enhanceBlockedByMissingGeminiKey) || !!isEnhancingPrompt
   const inputRef = useRef<HTMLInputElement>(null)
   const lastFrameInputRef = useRef<HTMLInputElement>(null)
@@ -1632,13 +1632,13 @@ function PromptBar({
                   onChange={(v) => onSettingsChange({ ...settings, imageModel: v })}
                   options={[
                     { value: 'z-image-turbo', label: 'Z-Image Turbo' },
-                    ...(KREA2_ENABLED ? [{ value: 'krea-2-turbo', label: 'Krea 2 Turbo' }] : []),
+                    ...(krea2Enabled ? [{ value: 'krea-2-turbo', label: 'Krea 2 Turbo' }] : []),
                   ]}
                   trigger={
                     <>
-                      {allowedImageModel(settings.imageModel) === 'krea-2-turbo' ? <Sparkles className="h-3.5 w-3.5" /> : <ZitIcon className="h-3.5 w-3.5" />}
+                      {allowedImageModel(settings.imageModel, krea2Enabled) === 'krea-2-turbo' ? <Sparkles className="h-3.5 w-3.5" /> : <ZitIcon className="h-3.5 w-3.5" />}
                       <span className="text-zinc-300 font-medium">
-                        {allowedImageModel(settings.imageModel) === 'krea-2-turbo' ? 'Krea 2 Turbo' : 'Z-Image Turbo'}{imageUsesFalApi ? ' (API)' : ''}
+                        {allowedImageModel(settings.imageModel, krea2Enabled) === 'krea-2-turbo' ? 'Krea 2 Turbo' : 'Z-Image Turbo'}{imageUsesFalApi ? ' (API)' : ''}
                       </span>
                       <ChevronUp className="h-3 w-3 text-zinc-500" />
                     </>
@@ -2194,7 +2194,7 @@ export function GenSpace() {
     clearGenSpacePrompt,
   } = useProjects()
   const currentProjectId = activeProject?.id ?? null
-  const { shouldVideoGenerateWithLtxApi, shouldImageGenerateWithFalApi, forceApiGenerations, settings: appSettings, updateSettings: updateAppSettings } = useAppSettings()
+  const { shouldVideoGenerateWithLtxApi, shouldImageGenerateWithFalApi, forceApiGenerations, settings: appSettings, updateSettings: updateAppSettings, krea2Enabled } = useAppSettings()
   const {
     modelSpecs: videoGenerationModelSpecsResponse,
     isLoading: isLoadingVideoGenerationModelSpecs,
@@ -4276,8 +4276,8 @@ export function GenSpace() {
         imageResolution: settings.imageResolution,
         imageAspectRatio: settings.aspectRatio ?? '16:9',
         // FORK: Krea 2 Turbo runs at IMAGE_STEPS_KREA2; Z-Image is fine at 4. Editing uses IMAGE_STEPS_EDIT.
-        imageSteps: editSource ? IMAGE_STEPS_EDIT : (allowedImageModel(settings.imageModel) === 'krea-2-turbo' ? IMAGE_STEPS_KREA2 : IMAGE_STEPS_GENERATE),
-        imageModel: allowedImageModel(settings.imageModel),
+        imageSteps: editSource ? IMAGE_STEPS_EDIT : (allowedImageModel(settings.imageModel, krea2Enabled) === 'krea-2-turbo' ? IMAGE_STEPS_KREA2 : IMAGE_STEPS_GENERATE),
+        imageModel: allowedImageModel(settings.imageModel, krea2Enabled),
         variations: settings.variations,
         imageEditStrength: settings.imageEditStrength,
         imageVariation: settings.imageVariation,
@@ -4318,7 +4318,7 @@ export function GenSpace() {
       const genSettings: GenerationSettings = {
           ...videoSettings,
           model: videoSettings.model as VideoGenerationPipeline,
-          imageModel: allowedImageModel(settings.imageModel),
+          imageModel: allowedImageModel(settings.imageModel, krea2Enabled),
           cameraMotion: 'none',
           imageAspectRatio: videoSettings.aspectRatio ?? '16:9',
           imageSteps: 4,
@@ -4456,7 +4456,7 @@ export function GenSpace() {
       ...(isImageGen ? {
         imageVariation: params.imageVariation ?? 0,
         // Image assets store the placeholder model 'fast'; the real image model is in modelLabel.
-        ...(params.modelLabel === 'Krea 2 Turbo' ? { imageModel: allowedImageModel('krea-2-turbo') }
+        ...(params.modelLabel === 'Krea 2 Turbo' ? { imageModel: allowedImageModel('krea-2-turbo', krea2Enabled) }
           : params.modelLabel === 'Z-Image Turbo' ? { imageModel: 'z-image-turbo' } : {}),
       } : {}),
     }))
@@ -4470,7 +4470,7 @@ export function GenSpace() {
     setSelectedLoras(found)
     setLoraNotice(missing.length > 0 ? `LoRA not found, so it is not selected: ${missing.join(', ')}. Put the file back in the models folder and select it before generating.` : null)
     return startImage
-  }, [sanitizeVideoSettings, localLoras, appSettings.modelsDir, updateAppSettings, currentProjectId])
+  }, [sanitizeVideoSettings, localLoras, appSettings.modelsDir, updateAppSettings, currentProjectId, krea2Enabled])
 
   // "Revise with Claude" from the enlarged viewer: load this clip's prompt, first frame and
   // settings into Create (same as Regenerate), then open Prompt with Claude in Revise mode with

@@ -328,6 +328,7 @@ runtime_config = RuntimeConfig(
     camera_motion_prompts=CAMERA_MOTION_PROMPTS,
     default_negative_prompt=DEFAULT_NEGATIVE_PROMPT,
     dev_mode=os.environ.get("LTX_DEV_MODE") == "1",
+    krea2_unlocked=os.environ.get("RIX_ENABLE_KREA2") == "1",
     hf_oauth_client_id=HF_OAUTH_CLIENT_ID,
     backend_port=int(os.environ.get("LTX_PORT", "") or PORT),
     lora_catalog_source=str(Path(__file__).parent / "runtime_config" / "lora_catalog.json"),

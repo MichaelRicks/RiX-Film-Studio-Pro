@@ -28,8 +28,15 @@ class RuntimeConfig:
     lora_catalog_source: str = ""
     # Bundled catalog used as a fallback when lora_catalog_source is a URL that fails to fetch.
     lora_catalog_fallback_path: str = ""
+    # FORK: private opt-in for Krea 2 on this machine (RIX_ENABLE_KREA2=1).
+    krea2_unlocked: bool = False
 
     @property
     def force_api_generations(self) -> bool:
         """Derived: local generation is unavailable for this runtime."""
         return self.local_generations_mode == "unsupported"
+
+    @property
+    def krea2_enabled(self) -> bool:
+        """FORK: Krea 2 is off unless this is a dev build or the user opted in."""
+        return self.dev_mode or self.krea2_unlocked
