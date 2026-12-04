@@ -71,6 +71,10 @@ const exportClip = z.object({
   fadeOut: z.number().optional(),
   colorCorrection: exportColorCorrection.optional(),
   filmLook: z.object({ presetId: z.string(), intensity: z.number() }).optional(),
+  filmTexture: z.object({
+    presetId: z.string(), intensity: z.number(),
+    softness: z.number().optional(), grain: z.number().optional(), halation: z.number().optional(),
+  }).optional(),
   // Stack of zoom / pan / shake / tilt presets (shared/clip-motion.ts). Makes the clip a layer.
   motion: z.array(z.object({ preset: z.enum(MOTION_PRESET_IDS), strength: z.number(), speed: z.number() })).optional(),
   transitionIn: exportClipTransition.optional(),

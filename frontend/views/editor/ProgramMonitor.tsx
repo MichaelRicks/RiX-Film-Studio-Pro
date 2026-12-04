@@ -8,6 +8,8 @@ import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
 import { AudioWaveform } from '../../components/AudioWaveform'
 import { FilmLookDefs } from '../../components/FilmLookDefs'
+import { FilmTextureDefs } from '../../components/FilmTextureDefs'
+import { FilmTextureOverlay } from '../../components/FilmTextureOverlay'
 import { pathToFileUrl } from '../../lib/file-url'
 import { VerticalReframeOverlay } from './VerticalReframeOverlay'
 import { VerticalFrameGuides } from '../../components/ReframeEditor'
@@ -563,6 +565,10 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
   // this just keeps the array identity stable between unrelated state changes.
   const filmLooksInUse = React.useMemo(
     () => clips.flatMap((c) => (c.filmLook ? [c.filmLook] : [])),
+    [clips],
+  )
+  const filmTexturesInUse = React.useMemo(
+    () => clips.flatMap((c) => (c.filmTexture ? [c.filmTexture] : [])),
     [clips],
   )
   // Re-paint when the properties panel's uncommitted opacity changes, so a media
@@ -1375,6 +1381,7 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
     <div className="flex flex-col flex-1 min-w-0 min-h-0">
         {/* The SVG filters the graded clips reference by id (see getClipEffectStyles). */}
         <FilmLookDefs looks={filmLooksInUse} />
+        <FilmTextureDefs textures={filmTexturesInUse} frameWidth={videoFrameSize.width} frameHeight={videoFrameSize.height} />
         {/* Preview (existing) */}
         <div
           ref={previewContainerRef}
@@ -1571,6 +1578,18 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
                 </>
                 )
               })()}
+
+              {/* Film texture grain and vignette, over the clip that fills the frame. */}
+              {activeClip?.filmTexture && videoFrameSize.width > 0 && (
+                <FilmTextureOverlay
+                  texture={activeClip.filmTexture}
+                  frameWidth={videoFrameSize.width}
+                  frameHeight={videoFrameSize.height}
+                  isPlaying={isPlaying}
+                  currentTime={currentTime}
+                  playbackTimeRef={playbackTimeRef}
+                />
+              )}
 
               {/* Adjustment layer effects */}
               {activeAdjustmentEffects.map(({ clip: adjClip, filterStyle, hasVignette, vignetteAmount, hasGrain, grainAmount }) => {

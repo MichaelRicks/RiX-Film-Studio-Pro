@@ -1351,6 +1351,12 @@ export function setClipsFilmLook(state: EditorState, clipIds: string[], filmLook
   return mapClips(state, clip => (ids.has(clip.id) ? { ...clip, filmLook } : clip))
 }
 
+/** Sets (or clears) the film texture on several clips as one undo step. */
+export function setClipsFilmTexture(state: EditorState, clipIds: string[], filmTexture: TimelineClip['filmTexture']): EditorState {
+  const ids = new Set(clipIds)
+  return mapClips(state, clip => (ids.has(clip.id) ? { ...clip, filmTexture } : clip))
+}
+
 /** Sets (or clears) the stack of motion presets on several clips as one undo step. */
 export function setClipsMotion(state: EditorState, clipIds: string[], motion: TimelineClip['motion']): EditorState {
   const ids = new Set(clipIds)

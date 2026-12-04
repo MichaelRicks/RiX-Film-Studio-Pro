@@ -409,6 +409,12 @@ export const timelineClipSchema = z.object({
   // correction above. Only the preset id and intensity are stored, so the recipe
   // stays in one place for the preview and the export to read.
   filmLook: z.object({ presetId: z.string(), intensity: z.number() }).optional(),
+  // Film texture (shared/film-texture.ts): softness, halation and grain on top of any
+  // look. The last three are percent of the preset, unset = 100.
+  filmTexture: z.object({
+    presetId: z.string(), intensity: z.number(),
+    softness: z.number().optional(), grain: z.number().optional(), halation: z.number().optional(),
+  }).optional(),
   // Zoom / pan / shake preset (shared/clip-motion.ts), added on top of `layer`.
   // Auto-ducking (shared/music-ducking.ts). While `enabled`, the clip's volumeKeyframes hold the dips
   // measured under other audio on the timeline, drawn and editable like any volume automation.

@@ -10,6 +10,7 @@ import type {
 } from '../../types/project-model'
 import { DEFAULT_CLIP_LAYER, DEFAULT_COLOR_CORRECTION } from '../../types/project-model'
 import { filmLookFilterId } from '../../components/FilmLookDefs'
+import { filmTextureFilterId } from '../../components/FilmTextureDefs'
 import { hasMotion, motionAt } from '../../../shared/clip-motion'
 
 // ── Tool types & definitions ────────────────────────────────────────
@@ -450,6 +451,10 @@ export function getClipEffectStyles(clip: TimelineClip, timeInClip?: number): Re
   // The film look goes first, so the manual sliders below trim a graded image.
   // The export orders them the same way (buildColorGradeFilters). The def this
   // points at is rendered by <FilmLookDefs> — see filmLookFilterId.
+  // Film texture optics come before even the look, as in the export. Image layers
+  // (logos, graphics) are left without, there too.
+  const textureId = clip.type === 'image' && isLayerClip(clip) ? null : filmTextureFilterId(clip.filmTexture)
+  if (textureId) filters.push(`url(#${textureId})`)
   const lookId = filmLookFilterId(clip.filmLook)
   if (lookId) filters.push(`url(#${lookId})`)
 

@@ -1,5 +1,6 @@
 import type { ClipFilmLook } from '../../shared/film-looks'
 import type { ClipMotion } from '../../shared/clip-motion'
+import type { ClipFilmTexture } from '../../shared/film-texture'
 
 export interface ColorCorrection {
   brightness: number; contrast: number; saturation: number; temperature: number;
@@ -19,7 +20,7 @@ export interface ExportClip {
   reframe?: ClipReframe;
   layer?: ClipLayer; composite?: boolean; motion?: ClipMotion[];
   fadeIn?: number; fadeOut?: number;
-  colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook;
+  colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook; filmTexture?: ClipFilmTexture;
   transitionIn?: ClipTransition; transitionOut?: ClipTransition;
 }
 
@@ -46,7 +47,7 @@ export interface OverlayLayer {
   fadeIn?: number; fadeOut?: number;
   layer: ClipLayer;
   motion?: ClipMotion[];
-  colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook;
+  colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook; filmTexture?: ClipFilmTexture;
 }
 
 /** Mirrors DEFAULT_LAYER_FADE in video-editor-utils — a graphic that pops on and
@@ -99,6 +100,7 @@ export function collectOverlayLayers(clips: ExportClip[]): OverlayLayer[] {
       motion: clip.motion,
       colorCorrection: clip.colorCorrection,
       filmLook: clip.filmLook,
+      filmTexture: clip.filmTexture,
     }))
 }
 
@@ -118,7 +120,7 @@ export interface FlatSegment {
   /** Zoom / pan / shake / tilt stack, applied inside the segment's own chain so
    *  transitions, reverse and 9:16 framing treat it like any other shot. */
   motion?: ClipMotion[];
-  colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook;
+  colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook; filmTexture?: ClipFilmTexture;
   transitionIn?: ClipTransition; transitionOut?: ClipTransition;
   // Position of this segment within its ORIGINAL clip's own timeline (not the
   // overall program timeline) and that clip's total duration - needed so a
@@ -183,6 +185,7 @@ export function flattenTimeline(clips: ExportClip[]): FlatSegment[] {
         motion: c.motion,
         colorCorrection: c.colorCorrection,
         filmLook: c.filmLook,
+        filmTexture: c.filmTexture,
         transitionIn: c.transitionIn,
         transitionOut: c.transitionOut,
         offsetInClip,
@@ -207,6 +210,7 @@ export function flattenTimeline(clips: ExportClip[]): FlatSegment[] {
         prev.flipH === seg.flipH && prev.flipV === seg.flipV &&
         prev.opacity === seg.opacity && prev.muted === seg.muted && prev.volume === seg.volume &&
         prev.reframe === seg.reframe && prev.motion === seg.motion &&
+        prev.filmLook === seg.filmLook && prev.filmTexture === seg.filmTexture &&
         Math.abs((prev.trimStart + prev.duration * prev.speed) - seg.trimStart) < 0.01) {
       prev.duration += seg.duration
     } else {

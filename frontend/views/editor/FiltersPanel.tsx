@@ -5,18 +5,20 @@
  */
 
 import { useMemo } from 'react'
-import { Film, Move } from 'lucide-react'
+import { Film, Move, Sparkles } from 'lucide-react'
 import { FILM_LOOKS_BY_ID } from '../../../shared/film-looks'
+import { FILM_TEXTURES_BY_ID } from '../../../shared/film-texture'
 import { MOTION_PRESETS_BY_ID } from '../../../shared/clip-motion'
 import type { ClipFilmLook } from '../../../shared/film-looks'
 import { pathToFileUrl } from '../../lib/file-url'
 import { selectAssets, selectClips, selectSelectedClipIds } from './editor-selectors'
 import { useEditorActions, useEditorStore } from './editor-store'
 import { FilmLookPicker } from './FilmLookPicker'
+import { FilmTexturePicker } from './FilmTexturePicker'
 import { MotionPicker } from './MotionPicker'
 
 export function FiltersPanel() {
-  const { setClipsFilmLook, setClipsMotion } = useEditorActions()
+  const { setClipsFilmLook, setClipsFilmTexture, setClipsMotion } = useEditorActions()
   const assets = useEditorStore(selectAssets)
   const clips = useEditorStore(selectClips)
   const selectedIds = useEditorStore(selectSelectedClipIds)
@@ -36,6 +38,15 @@ export function FiltersPanel() {
   const thumbnailUrl = thumbPath ? pathToFileUrl(thumbPath) : null
 
   const activeLookName = first?.filmLook ? FILM_LOOKS_BY_ID.get(first.filmLook.presetId)?.name ?? null : null
+
+  const activeTextureName = first?.filmTexture ? FILM_TEXTURES_BY_ID.get(first.filmTexture.presetId)?.name ?? null : null
+
+  const applyTextureToAllClips = () => {
+    const texture = first?.filmTexture
+    if (!texture) return
+    const ids = clips.filter(c => c.type === 'video' || c.type === 'image').map(c => c.id)
+    setClipsFilmTexture(ids, { ...texture })
+  }
 
   const activeMotionName = first?.motion?.length
     ? first.motion.map(m => MOTION_PRESETS_BY_ID.get(m.preset)?.name ?? m.preset).join(' + ')
@@ -81,6 +92,23 @@ export function FiltersPanel() {
               thumbnailUrl={thumbnailUrl}
               onChange={applyToSelection}
               onApplyToAll={applyToAllClips}
+            />
+          </div>
+        </section>
+
+        <section>
+          <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-zinc-400">
+            <Sparkles className="h-3.5 w-3.5" />
+            Film Texture
+            {activeTextureName && (
+              <span className="ml-auto text-[10px] font-normal text-zinc-500 truncate max-w-[140px]">{activeTextureName}</span>
+            )}
+          </div>
+          <div className={targets.length === 0 ? 'opacity-50 pointer-events-none' : undefined}>
+            <FilmTexturePicker
+              value={first?.filmTexture}
+              onChange={(next) => targets.length > 0 && setClipsFilmTexture(targets.map(c => c.id), next)}
+              onApplyToAll={applyTextureToAllClips}
             />
           </div>
         </section>

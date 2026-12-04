@@ -53,6 +53,7 @@ export function buildExportPayload(
       fadeOut: clip.fadeOut,
       colorCorrection: clip.colorCorrection,
       filmLook: clip.filmLook,
+      filmTexture: clip.filmTexture,
       transitionIn: clip.transitionIn,
       transitionOut: clip.transitionOut,
     }))

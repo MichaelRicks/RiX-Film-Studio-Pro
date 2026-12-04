@@ -3,6 +3,7 @@ import {
   type ColorCorrection, type FlatSegment, type OverlayLayer,
 } from './timeline'
 import { ffmpegFilmLookChain, type ClipFilmLook } from '../../shared/film-looks'
+import { ffmpegTextureGrain, ffmpegTextureOptics, type ClipFilmTexture } from '../../shared/film-texture'
 import { keyframeExpr } from './keyframe-expr'
 import { hasMotion, motionExprs, type ClipMotion } from '../../shared/clip-motion'
 
@@ -119,10 +120,23 @@ function buildColorGradeFilters(cc: ColorCorrection | undefined, filmLook?: Clip
   return parts.join(',')
 }
 
-function buildGradingFilters(seg: FlatSegment, localDuration: number): string {
+/** The whole picture treatment as a chain suffix (leading comma, or ''): film texture
+ *  optics, then colour, then grain on top -- the order the preview applies them in. */
+function buildPictureFilters(
+  clip: { colorCorrection?: ColorCorrection; filmLook?: ClipFilmLook; filmTexture?: ClipFilmTexture },
+  opts: { prefix: string; width: number; height: number; seed: number },
+): string {
+  const optics = ffmpegTextureOptics(clip.filmTexture, { ...opts, prefix: `${opts.prefix}o` })
+  const grade = buildColorGradeFilters(clip.colorCorrection, clip.filmLook)
+  const grain = ffmpegTextureGrain(clip.filmTexture, { ...opts, prefix: `${opts.prefix}g` })
+  return optics + (grade ? `,${grade}` : '') + grain
+}
+
+function buildGradingFilters(
+  seg: FlatSegment, localDuration: number,
+  texture: { prefix: string; width: number; height: number; seed: number },
+): string {
   const parts: string[] = []
-  const grade = buildColorGradeFilters(seg.colorCorrection, seg.filmLook)
-  if (grade) parts.push(grade)
 
   // Fades are defined relative to the ORIGINAL clip's start/end, so only
   // apply them to the fragment that actually touches that edge - a clip
@@ -142,7 +156,8 @@ function buildGradingFilters(seg: FlatSegment, localDuration: number): string {
     }
   }
 
-  return parts.length > 0 ? ',' + parts.join(',') : ''
+  // Fades go after the grain, so a fade to black ends on clean black.
+  return buildPictureFilters(seg, texture) + (parts.length > 0 ? ',' + parts.join(',') : '')
 }
 
 /**
@@ -518,8 +533,12 @@ function buildOverlayLayers(
     chain += `scale=${fitW}:${fitH}:force_original_aspect_ratio=decrease,setsar=1,`
     if (ly.flipH) chain += 'hflip,'
     if (ly.flipV) chain += 'vflip,'
-    const grade = buildColorGradeFilters(ly.colorCorrection, ly.filmLook)
-    if (grade) chain += `${grade},`
+    // Film texture is left off image layers (logos and graphics, often transparent).
+    const picture = buildPictureFilters(
+      ly.type === 'image' ? { ...ly, filmTexture: undefined } : ly,
+      { prefix: `l${li}t`, width: o.width, height: o.height, seed: 7000 + li },
+    ).slice(1)
+    if (picture) chain += `${picture},`
     // rgba so a logo's own transparency survives, and so the alpha gain below has
     // something to multiply.
     chain += 'format=rgba,'
@@ -659,6 +678,7 @@ export function buildVideoFilterGraph(
       const seg = segments[i]
 
       const contentLabel = `v${i}c`
+      const texture = { prefix: `v${i}t`, width, height, seed: 1000 + i }
 
       if (seg.type === 'gap') {
         // Gap: generate black frames at target fps (synthetic input)
@@ -673,7 +693,7 @@ export function buildVideoFilterGraph(
         if (seg.flipV) chain += ',vflip'
         // Already at the output fps, so the frame count is the clip clock.
         if (hasMotion(seg.motion)) chain += `,${motionWarpFilter(seg.motion, `(${seg.offsetInClip.toFixed(6)}+(in-1)/${fps})`, seg.clipDuration)}`
-        chain += buildGradingFilters(seg, seg.duration)
+        chain += buildGradingFilters(seg, seg.duration, texture)
         chain += `[${contentLabel}]`
         filterParts.push(chain)
         idx++
@@ -698,7 +718,7 @@ export function buildVideoFilterGraph(
           chain += `,fps=${fps},tpad=stop_mode=clone:stop=2,trim=end_frame=${frames},setpts=PTS-STARTPTS`
           chain += `,${motionWarpFilter(seg.motion, `(${seg.offsetInClip.toFixed(6)}+(in-1)/${fps})`, seg.clipDuration)}`
         }
-        chain += buildGradingFilters(seg, seg.duration)
+        chain += buildGradingFilters(seg, seg.duration, texture)
         chain += `[${contentLabel}]`
         filterParts.push(chain)
         idx++
