@@ -93,47 +93,57 @@ images: a character, an outfit, a location, a prop. The brief names each image a
    for a character with one extra) and write the sheet prompt. In attached mode, open it with the
    likeness line when a character image exists; in text-only mode, never. Ignore any text, labels or borders in the old sheet; do not copy
    them.
-5. Outfit image supplied: the character WEARS that outfit in every full-body view and its collar
-   shows in the face close-up; the outfit also gets its own panel with the whole garment visible,
-   front and back, not cropped. What the character wore in their own photo is dropped (hair, face
+5. Outfit image supplied: the outfit fills the headless body panel, whole and uncropped, front,
+   side and back, and its collar shows in the face close-ups. What the character wore in their own photo is dropped (hair, face
    and accessories stay). A prop or location image gets its own panel the same way.
 6. (Attached mode only.) Tell the user which images to attach in their image tool (all of them, each as a reference), and
    which panel each one feeds. If the tool only takes one image, say which to attach (the
    character) and that the rest are carried by the written description.
 
+## Faces and bodies (every layout)
+The video model sometimes copies a small, low-resolution face from a full-body view instead of the
+close-up. So the sheet carries faces ONLY as large close-ups.
+- **Faces:** each in its own large tile: front, plus three-quarter and side profile when there is
+  room. Hair length and style come from these tiles and from the words.
+- **Bodies:** every full-body view is headless. Write it as empty-garment product photography: "the
+  outfit and shoes alone on an invisible mannequin, front, side and back, with no head, no face, no
+  hair and no neck, the fabric holding the body's shape and proportions".
+- That one headless panel is both the turnaround and the outfit panel; don't add a second copy.
+- This applies to converted sheets and supplied turnarounds too: keep their outfit, drop their
+  heads.
+
 ## Layouts (choose by content; fewer panels is better)
-The panel names match what `rix-ingredients-prompt` reports back, so use these exact positions (Top Row Left, Top Row Right, Middle Row, Bottom Row Left, Bottom Row Right).
+The panel names match what `rix-ingredients-prompt` reports back, so use these exact positions (Top Row Left, Top Row Middle, Top Row Right, Middle Row, Bottom Row Left, Bottom Row Right).
 
 **A. Character only** (the quickest, most reliable)
-Left column: full body front, standing, relaxed, arms at the sides. Right: one large face close-up.
-Optional: a small side or back view under it.
+Top Row: three face close-ups of equal size (front, three-quarter, profile). Bottom Row: the
+headless body panel, wide.
 
 **B. Character + outfit detail**
-Top Row Left: full body front. Top Row Right: face close-up. Bottom Row: three-quarter and back
-views, plus up to three small inserts of costume items (boots, belt, jacket collar).
+Layout A, with up to two small inserts of costume items (boots, belt, jacket collar) beside the
+headless body panel.
 
 **C. Character + prop + location** (the full sheet)
-- Top Row Left (Character): full body front and a face close-up beside it.
-- Top Row Right (Prop): the key prop, isolated, one or two angles.
-- Bottom Row (Setting): the location as one wide, full-bleed panel, no people in it.
+- Top Row Left and Top Row Middle (Character): the front face close-up and a three-quarter or
+  profile close-up.
+- Top Row Right (Outfit): the headless body panel.
+- Bottom Row Left (Prop): the key prop, isolated, one or two angles.
+- Bottom Row Right (Setting): the location as one wide, full-bleed panel, no people in it.
 
 **D. Two characters**
-Each gets a column: full body and face. Add a shared setting row only if there is room. More than two
-characters: make separate sheets and say so.
+Each gets a large face close-up with their own headless body panel beside it. Add a shared setting
+row only if there is room. More than two characters: make separate sheets and say so.
 
 **E. Several outfits**
-One character, one panel per outfit, full body, identical face. Label each outfit in the video
-prompt later by what it is ("the black leather vest and denim outfit"), not by panel number. Four
-outfits is the limit for a readable sheet.
+Face close-ups (front and profile), then one headless panel per outfit. Label each outfit in the
+video prompt later by what it is ("the black leather vest and denim outfit"), not by panel number.
+Four outfits is the limit for a readable sheet.
 
 **F. Full production sheet** (the layout of the official LTX Ingredients samples; 16:9 only)
 A tiled grid with the character on top, items in the middle and the place at the bottom:
-- Top Row Left (Character): a large face and shoulders close-up (or two close-ups at slightly
-  different angles).
-- Top Row Right (Character): the turnaround, one wide panel holding four full-body views side by
-  side (front, three-quarter, side, back), identical costume and proportions.
-- Middle Row (Props / Outfit): two to three small panels, each ONE item alone: a garment shown
-  front and back, a drink can or bottle shown from three angles, and so on.
+- Top Row (Character): three large face close-ups (front, three-quarter, profile).
+- Middle Row (Outfit / Props): the headless body panel, then up to one small item panel (a drink
+  can or bottle shown from three angles, a bag, and so on).
 - Bottom Row Left (Prop): the hero prop, one large panel, one clear angle.
 - Bottom Row Right (Setting): the location as one wide full-bleed plate, no people.
 Every panel sits on a plain light-grey backdrop except the setting. Gaps between panels are thin,
@@ -141,15 +151,14 @@ plain and dark. Write one sentence per panel, each with the colour-and-material 
 panel rules. Use F when the user wants character, outfit, props AND a location on one sheet; use
 C when there is only one prop.
 
-Hard limits: no more than 6 panels for layouts A to E, and no more than 7 for F (the four-view
-turnaround counts as one panel, and so does a front-and-back garment pair). Small panels lose
-detail, and the LoRA can only copy what is legible. Landscape 16:9 for full sheets; a
-character-only sheet can be 3:2 or 4:3.
+Hard limits: no more than 6 panels for layouts A to E, and no more than 7 for F (the headless body
+panel with all its views counts as one panel). Small panels lose detail, and the LoRA can only copy
+what is legible. Landscape 16:9 for full sheets; a character-only sheet can be 3:2 or 4:3.
 
 ## Panel rules (apply to every sheet)
-- **Character panels:** neutral mid-grey seamless backdrop, soft even studio light, standing relaxed,
-  arms down, hands visible and resting. The face close-up is the panel that matters most: sharp,
-  true skin with pores and fine texture, eyes open, neutral expression, no hair covering the face.
+- **Character panels:** neutral mid-grey seamless backdrop, soft even studio light. The face
+  close-ups matter most: sharp, true skin with pores and fine texture, eyes open, neutral
+  expression, no hair covering the face.
   Name the hair, skin, eyes, every garment with colour and material, shoes and accessories.
 - **Canvas and tiles (always):** state the canvas size at the START and again at the END of the
   prompt ("landscape 16:9, 1920 by 1080", or the aspect the brief gives). Every panel is its own
@@ -158,9 +167,10 @@ character-only sheet can be 3:2 or 4:3.
   faded, ghosted, blended into the background, overlaid on another tile or fading out at the
   edges. With a reference image, the picture is a likeness source only, so the sheet is a new
   composition: the reference photo is not enlarged behind the tiles or left in the frame.
-- **Same person everywhere:** write "identical face, hair, costume and proportions in every panel".
-- **Outfit panels:** full body, one outfit each, garments described by colour and material.
-  Costume inserts are close photographs of the item on a plain backdrop.
+- **Same person everywhere:** write "identical face and hair in every close-up, identical costume
+  and proportions in every body view".
+- **Outfit panels:** headless full body, one outfit each, garments described by colour and
+  material. Costume inserts are close photographs of the item on a plain backdrop.
 - **Prop panels:** the object alone on the neutral backdrop, one to three angles, scale shown by
   nothing but the object. State shape, material, colour, wear and parts.
 - **Location panel:** a clean wide plate with no people, full-bleed in its panel, with every light
@@ -173,8 +183,8 @@ character-only sheet can be 3:2 or 4:3.
   them as layout only.
 - **Layout markers:** panels separated by thin, plain white or dark gaps, no decorative frames, no
   drop shadows, no numbering.
-- **Positive wording only** (the closing "no text, no watermark" line is the one exception, as in
-  `rix-lens`).
+- **Positive wording only** (two exceptions: the headless wording above, and the closing "no text,
+  no watermark" line, as in `rix-lens`).
 - **Look:** keep the sheet's lighting even and neutral for every look. Cinematic and Blockbuster
   drama (hard light, lens flare, oval bokeh) belongs in the video prompt via `rix-lens`, not baked
   into the sheet, or it fights the scene light later.
@@ -183,22 +193,24 @@ character-only sheet can be 3:2 or 4:3.
 Fill in the brackets. Keep the whole prompt readable: about 120 to 220 words.
 
 **A. Character only**
-Character reference sheet of [NAME], [age], [build], [one-line design signature]. Layout: on the left
-a full-body front view standing relaxed with arms at the sides; on the right one large close-up of the
-face. Hair: [colour, length, style]. Skin: [tone and texture]. Eyes: [colour]. Wearing [each garment
-with colour and material], [shoes], [accessories]. Neutral mid-grey seamless backdrop, soft even
-studio light, true-to-life skin with pores and fine texture, real fabric weight and wear. Identical
-face, hair, costume and proportions in every view. Photoreal, thin plain gaps between panels, no
-text, no watermark. Aspect ratio 16:9.
+Character reference sheet of [NAME], [age], [build], [one-line design signature]. Layout: a top row
+of three large face close-ups, front, three-quarter and profile; a wide bottom panel with the outfit
+and shoes alone on an invisible mannequin, front, side and back, with no head, no face, no hair and
+no neck. Hair: [colour, length, style]. Skin: [tone and texture]. Eyes: [colour]. Outfit: [each
+garment with colour and material], [shoes], [accessories]. Neutral mid-grey seamless backdrop, soft
+even studio light, true-to-life skin with pores and fine texture, real fabric weight and wear.
+Identical face and hair in every close-up. Photoreal, thin plain gaps between panels, no text, no
+watermark. Aspect ratio 16:9.
 
 **C. Character + prop + location**
-Reference sheet with three sections on a plain white grid. Top left: [NAME], [age, build, signature],
-full-body front view and a face close-up, [hair, skin, eyes, each garment with colour and material,
-shoes, accessories], on a neutral mid-grey backdrop. Top right: [PROP], [shape, material, colour,
-wear, parts], shown from [one or two angles] on the same neutral backdrop. Bottom: a wide empty
-[LOCATION], [layout, furniture, materials, plants], lit by [each light source with colour and
-position], no people. Soft even studio light on the character and prop panels, true-to-life texture,
-identical face and costume wherever the character appears. Photoreal, thin plain gaps between
+Reference sheet of five panels, three on top and two wide below. Top left and top middle: large face
+close-ups of [NAME], [age, build, signature, hair, skin, eyes], front and three-quarter. Top right:
+the outfit and shoes alone on an invisible mannequin, [each garment with colour and material], front,
+side and back, with no head, no face, no hair and no neck. Bottom left: [PROP], [shape, material,
+colour, wear, parts], shown from [one or two angles]. Bottom right: a wide empty [LOCATION],
+[layout, furniture, materials, plants], lit by [each light source with colour and position], no
+people. Neutral mid-grey backdrop and soft even studio light on the character, outfit and prop
+panels, true-to-life texture, identical face in both close-ups. Photoreal, thin plain gaps between
 panels, no text, no watermark. Aspect ratio 16:9.
 
 For B, D and E, take template A and swap the layout sentence for the layout above, adding one
@@ -214,7 +226,8 @@ sentence of description per extra panel in the same colour-and-material detail.
   with the character sheet alone and describe the place in text.
 - **Likeness:** a distinctive face beats "handsome man" or "pretty woman". Use real photos only if the
   user owns the rights.
-- **Check before approving:** same face in every panel; crisp skin; hands with five fingers; the prop
+- **Check before approving:** same face in every close-up; no head or small face on any body view;
+  crisp skin; the prop
   clearly visible; the location empty of people; nothing that looks like text.
 - **Test in motion** with one short Ingredients video before building a scene on it. About half of
   stills that look fine fall apart in motion. Put `inspect_media` on the result if the user brings it
@@ -227,6 +240,8 @@ from there. Mention the sheet's contents when you hand over ("character on the l
 right, the saloon along the bottom") so it is easy to check the panel mapping later.
 
 ## Failure fixes
+- **Heads keep appearing on the body views:** keep the "invisible mannequin product photography"
+  wording, generate again, or try another image model; some follow it far better than others.
 - **Face changes between panels:** fewer panels, state "identical face" once per panel, or build the
   character sheet alone first.
 - **Panels run together or have borders and shadows:** ask for "thin plain gaps", "no frames".
@@ -238,7 +253,8 @@ right, the saloon along the bottom") so it is easy to check the panel mapping la
 
 ## Quick check
 - Content and layout chosen, no more than 6 panels (7 for layout F).
-- One job per panel; every character panel names hair, skin, each garment, shoes.
+- One job per panel; faces only as large close-ups; every body view headless.
+- Hair, skin, each garment and shoes are all named.
 - Location panel empty of people, lights named.
 - No text or labels requested; even neutral light on the sheet.
 - Next step named: generate, pick, test in motion, then Prompt with Claude.

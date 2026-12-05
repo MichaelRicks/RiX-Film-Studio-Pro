@@ -78,8 +78,8 @@ Natural needs no lock at all: just write the rix-prompt as usual. Say so, and of
 
 Template:
 Character reference sheet of [NAME], [age, build, one-line design signature]. Panels on a neutral
-mid-grey seamless backdrop: full body front, three-quarter, profile, back; one large face close-up
-panel; costume detail inserts of [items]. Face panel framed like an 85mm portrait, body panels like
+mid-grey seamless backdrop: large face close-up panels, front, three-quarter and profile; the outfit
+alone on an invisible mannequin, front, side and back, with no head, no face, no hair and no neck; costume detail inserts of [items]. Face panel framed like an 85mm portrait, body panels like
 a 50mm. Soft even studio light, true-to-life skin with pores and fine texture, real fabric weight
 and wear. Identical face, costume and proportions in every panel. Photoreal, no text, no watermark.
 

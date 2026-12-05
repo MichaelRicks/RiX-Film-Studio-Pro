@@ -1,33 +1,12 @@
 import { Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { enhanceBlockedReason, type ClipInfo, type EnhanceScale } from '../lib/enhance-limits'
 import { pathToFileUrl } from '../lib/file-url'
 import { Button } from './ui/button'
 
 export type EnhanceMethod = 'refine' | 'rebuild'
-export type EnhanceScale = 1 | 2
-
-// Mirrors backend/services/detail_pass/video_io.py, which has the final say.
-const MAX_SECONDS = 5.1
-const MAX_SAME_SIZE_PIXELS = 640_000
-const MAX_DOUBLED_SOURCE_PIXELS = 768 * 384
-
-interface ClipInfo {
-  width: number
-  height: number
-  seconds: number
-}
-
-function blockedReason(clip: ClipInfo, scale: EnhanceScale): string | null {
-  if (clip.seconds > MAX_SECONDS) return 'Clips up to 5 seconds only'
-  const pixels = clip.width * clip.height
-  if (scale === 2) {
-    if (pixels > MAX_DOUBLED_SOURCE_PIXELS) return 'Clips up to 768x384 only'
-    return clip.width % 32 || clip.height % 32 ? 'Width and height must divide by 32' : null
-  }
-  if (pixels > MAX_SAME_SIZE_PIXELS) return 'Clips up to 540p only'
-  return clip.width % 64 || clip.height % 64 ? 'Width and height must divide by 64' : null
-}
+export type { EnhanceScale }
 
 const METHODS: { value: EnhanceMethod; title: string; detail: string }[] = [
   { value: 'refine', title: 'Refine (recommended)', detail: 'Starts from your clip. Quicker and stays closer to it.' },
@@ -59,8 +38,8 @@ export function EnhanceDetailDialog({
   const [chosenScale, setChosenScale] = useState<EnhanceScale>(1)
 
   const reasons: Record<EnhanceScale, string | null> = {
-    1: clip ? blockedReason(clip, 1) : null,
-    2: clip ? blockedReason(clip, 2) : null,
+    1: clip ? enhanceBlockedReason(clip, 1) : null,
+    2: clip ? enhanceBlockedReason(clip, 2) : null,
   }
   // Fall back to the other size when the chosen one doesn't fit this clip.
   const scale: EnhanceScale = reasons[chosenScale] === null ? chosenScale : chosenScale === 1 ? 2 : 1

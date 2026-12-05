@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  EMPTY_IC_LORA_OUTPUT, addOutputClip, followLiveRun, keepOutputClips, outputSelection, stepOutput,
+  EMPTY_IC_LORA_OUTPUT, addEnhancedClip, addOutputClip, followLiveRun, keepOutputClips, outputSelection, stepOutput,
 } from './ic-lora-output-history.ts'
 
 const a = { path: 'a.mp4' }
@@ -18,6 +18,13 @@ describe('IC-LoRA output history', () => {
   it('does not move off the watched clip when another one finishes', () => {
     const two = addOutputClip(addOutputClip(EMPTY_IC_LORA_OUTPUT, a), b)
     assert.equal(outputSelection(two, false).clip, a)
+  })
+
+  it('switches from a watched clip to its enhanced copy, but not from another clip', () => {
+    const one = addOutputClip(EMPTY_IC_LORA_OUTPUT, a)
+    assert.equal(outputSelection(addEnhancedClip(one, b, 'a.mp4'), false).clip, b)
+    const two = addOutputClip(one, b)
+    assert.equal(outputSelection(addEnhancedClip(two, c, 'b.mp4'), false).clip, a)
   })
 
   it('shows the live run after pressing Generate, then its clip', () => {

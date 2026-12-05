@@ -27,6 +27,18 @@ export function followLiveRun(history: IcLoraOutputHistory): IcLoraOutputHistory
   return history.view === null ? history : { ...history, view: null }
 }
 
+/** An enhanced copy of a finished clip: it takes the screen if its original is being watched,
+ *  so the better version is what you see. Otherwise it is added like any other clip. */
+export function addEnhancedClip(
+  history: IcLoraOutputHistory,
+  clip: IcLoraOutputClip,
+  originalPath: string,
+): IcLoraOutputHistory {
+  const added = addOutputClip(history, clip)
+  const watched = history.view === null ? undefined : history.clips[history.view]
+  return watched?.path === originalPath ? { ...added, view: added.clips.length - 1 } : added
+}
+
 /** What the panel shows. While running, the live run is the last place after the finished clips. */
 export function outputSelection(history: IcLoraOutputHistory, running: boolean) {
   const total = history.clips.length + (running ? 1 : 0)

@@ -6,6 +6,8 @@ import {
 import { ApiClient, type ApiRequestBodyOf, type ApiSuccessOf } from '../lib/api-client'
 import { logger } from '../lib/logger'
 import { pathToFileUrl } from '../lib/file-url'
+import { EnhancedBadge } from './EnhancedBadge'
+import type { EnhanceMethod, EnhanceScale } from './EnhanceDetailDialog'
 import { OutpaintCanvasEditor, type OutpaintPads } from './OutpaintCanvasEditor'
 import { saveDataUrlToTempFile, GPM_IMAGE_DND_TYPE, type GpmDndImage } from './gpm/gpm-image-file'
 import { FILE_DND, type LibFile } from './gpm/DownloadsBrowser'
@@ -54,6 +56,10 @@ interface ICLoraPanelProps {
   outputVideoPath?: string | null
   /** Render time of the finished clip on screen. */
   outputRenderMs?: number
+  /** Set when the clip on screen is an enhanced copy. */
+  outputEnhanced?: { method: EnhanceMethod; scale: EnhanceScale }
+  /** What the running job is called while a finished clip is on screen. */
+  runningLabel?: string
   /** Place among the finished clips, plus the live run while one is going. */
   outputPosition?: { index: number; total: number }
   onOutputStep?: (step: -1 | 1) => void
@@ -109,6 +115,8 @@ export function ICLoraPanel({
   onConditioningStrengthChange,
   outputVideoPath: _outputVideoPath,
   outputRenderMs,
+  outputEnhanced,
+  runningLabel = 'Generating the next clip',
   outputPosition,
   onOutputStep,
   onOutputClear,
@@ -890,14 +898,14 @@ export function ICLoraPanel({
             {isProcessing && _outputVideoPath && (
               <div className="px-3 py-1.5 border-b border-zinc-800 flex items-center gap-2 text-[11px] text-zinc-400">
                 <Loader2 className="h-3 w-3 text-blue-400 animate-spin" />
-                <span className="truncate">Generating the next clip</span>
+                <span className="truncate">{runningLabel}</span>
                 <span className="tabular-nums">{formatClock(elapsedMs)}</span>
                 {onCancel && (
                   <button
                     onClick={() => { setStopRequested(true); onCancel() }}
                     disabled={stopRequested}
                     className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded text-zinc-300 bg-zinc-700/60 hover:bg-red-600/80 hover:text-white disabled:opacity-50"
-                    title="Stop the clip being generated"
+                    title="Stop the running job"
                   >
                     <Square className="h-2.5 w-2.5 fill-current" />
                     {stopRequested ? 'Stopping…' : 'Stop'}
@@ -926,6 +934,7 @@ export function ICLoraPanel({
                   </button>
                 )
               })}
+              {_outputVideoPath && outputEnhanced && <EnhancedBadge {...outputEnhanced} className="top-2 left-2" />}
               {_outputVideoPath ? (
                 <video
                   key={_outputVideoPath}

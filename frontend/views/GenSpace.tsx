@@ -68,6 +68,8 @@ import { logger } from '../lib/logger'
 import { ApiClient, type ApiSuccessOf } from '../lib/api-client'
 import type { GenerationSettings, LoraSelection } from '../components/SettingsPanel'
 import { DfrDownloadModal } from '../components/DfrDownloadModal'
+import { EnhancedBadge } from '../components/EnhancedBadge'
+import { ENHANCE_MAX_SECONDS, enhanceBlockedReason } from '../lib/enhance-limits'
 import { EnhanceDetailDialog, type EnhanceMethod, type EnhanceScale } from '../components/EnhanceDetailDialog'
 import { useEnhanceDetail } from '../hooks/use-enhance-detail'
 import { RetakePanel } from '../components/RetakePanel'
@@ -82,7 +84,7 @@ import { SettingsDropdown } from '../components/SettingsDropdown'
 import { IcLoraSettingsControls, type IcLoraControlsProps } from '../components/IcLoraSettingsControls'
 import { IcLoraAdvancedPanel } from '../components/IcLoraAdvancedPanel'
 import {
-  EMPTY_IC_LORA_OUTPUT, addOutputClip, followLiveRun, keepOutputClips, outputSelection, stepOutput,
+  EMPTY_IC_LORA_OUTPUT, addEnhancedClip, addOutputClip, followLiveRun, keepOutputClips, outputSelection, stepOutput,
 } from '../lib/ic-lora-output-history'
 import { FreeApiKeyBubble } from '../components/FreeApiKeyBubble'
 import { shouldShowLastFrameChip } from '../lib/genspace-last-frame'
@@ -113,6 +115,38 @@ import { useImageSaveMenu } from '../components/useImageSaveMenu'
 import { saveToStudioAssets } from '../lib/video-save-actions'
 import { getStudioAssetsTarget } from '../lib/studio-assets-target'
 import { pickJobSeed } from '../lib/job-seed'
+
+interface DetailSwitch {
+  on: boolean
+  /** Disables the switch and says why. */
+  blockedReason: string | null
+  /** Clicking offers the missing detail LoRA instead of switching. */
+  needsDownload: boolean
+  onToggle: () => void
+}
+
+function DetailSwitchButton({
+  on, blockedReason, needsDownload, onToggle, label, hint, downloadHint,
+}: DetailSwitch & { label: string; hint: string; downloadHint: string }) {
+  const active = on && blockedReason === null && !needsDownload
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      disabled={blockedReason !== null}
+      aria-pressed={active}
+      title={blockedReason ?? (needsDownload ? downloadHint : hint)}
+      className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium flex-shrink-0 disabled:opacity-30 disabled:cursor-not-allowed ${
+        active
+          ? 'bg-[rgb(var(--accent)/0.25)] text-white ring-1 ring-[rgb(var(--accent)/0.6)]'
+          : 'text-zinc-300 hover:bg-zinc-800'
+      }`}
+    >
+      {needsDownload ? <Download className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+      {label} {active ? 'On' : 'Off'}
+    </button>
+  )
+}
 
 /** Real duration of a video file (seconds), or undefined if it can't be read. The
  *  requested generation length is not it: a trimmed continuation is a frame short. */
@@ -411,16 +445,8 @@ function AssetCard({
         </button>
       )}
 
-      {/* Enhanced copies look like their original at a glance, so say which is which. */}
       {asset.enhancedDetail && !isHovered && !selectMode && (
-        <div
-          className="absolute top-2 left-2 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/90 text-black text-[10px] font-semibold z-10 pointer-events-none"
-          title="Made with Enhance detail. The original clip is unchanged."
-        >
-          <Wand2 className="h-2.5 w-2.5" />
-          Enhanced · {asset.enhancedDetail.method === 'refine' ? 'Refine' : 'Full rebuild'}
-          {asset.enhancedDetail.scale === 2 ? ' 2x' : ''}
-        </div>
+        <EnhancedBadge {...asset.enhancedDetail} className="top-2 left-2" />
       )}
 
       {/* Render time (local generations only) — parked bottom-left when idle so it
@@ -682,6 +708,10 @@ const DEFAULT_LORA_SCALE = 1.0
 const DEFAULT_IC_LORA_ID = 'ingredients'
 
 const IMAGE_STEPS_GENERATE = 4
+// FORK: Z-Image Turbo's model card is built around 8 steps; offered as a slower option.
+const IMAGE_STEPS_BALANCED = 8
+const zImageStepsChoice = (steps: number | undefined) =>
+  steps === IMAGE_STEPS_BALANCED ? IMAGE_STEPS_BALANCED : IMAGE_STEPS_GENERATE
 const IMAGE_STEPS_EDIT = 8
 // FORK: Krea 2 Turbo (FLUX-family, ~4s/step in NF4) runs heavier than Z-Image.
 // 6 steps trades a little detail for ~25% faster renders; tune to taste.
@@ -935,6 +965,7 @@ function PromptBar({
   onSavePrompt,
   advancedToggle,
   dfrToggle,
+  autoEnhanceToggle,
   canUndoPrompt,
   onUndoPrompt,
   canRedoPrompt,
@@ -998,6 +1029,7 @@ function PromptBar({
     audio?: boolean
     imageEditStrength?: number
     imageVariation?: number
+    zImageSteps?: number
   }
   onSettingsChange: (settings: any) => void
   videoModelSpecs: VideoGenerationModelSpecItem[]
@@ -1025,7 +1057,9 @@ function PromptBar({
   advancedToggle?: { open: boolean; changed: boolean; onToggle: () => void }
   /** Video mode, local only. `blockedReason` disables the switch and says why; with
    *  `needsDownload`, clicking offers the missing detail LoRA instead of switching. */
-  dfrToggle?: { on: boolean; blockedReason: string | null; needsDownload: boolean; onToggle: () => void }
+  dfrToggle?: DetailSwitch
+  /** Ingredients only: queue a Refine 2x copy of each finished clip. */
+  autoEnhanceToggle?: DetailSwitch
   canUndoPrompt?: boolean
   onUndoPrompt?: () => void
   canRedoPrompt?: boolean
@@ -1605,7 +1639,17 @@ function PromptBar({
             )}
           </>
         ) : isIcLora ? (
-        <IcLoraSettingsControls {...icLoraControls} />
+        <>
+          <IcLoraSettingsControls {...icLoraControls} />
+          {autoEnhanceToggle && (
+            <DetailSwitchButton
+              {...autoEnhanceToggle}
+              label="Auto Enhance"
+              hint="After each clip, also make a Refine 2x copy. Both are kept. Takes longer."
+              downloadHint="Download the detail LoRA to use Auto Enhance"
+            />
+          )}
+        </>
         ) : mode === 'image' ? (
           <>
             {isEditingImage ? (
@@ -1644,6 +1688,24 @@ function PromptBar({
                     </>
                   }
                 />
+
+                {allowedImageModel(settings.imageModel, krea2Enabled) === 'z-image-turbo' && (
+                  <SettingsDropdown
+                    title="QUALITY"
+                    value={String(zImageStepsChoice(settings.zImageSteps))}
+                    onChange={(v) => onSettingsChange({ ...settings, zImageSteps: parseInt(v, 10) })}
+                    options={[
+                      { value: String(IMAGE_STEPS_GENERATE), label: `Fast (${IMAGE_STEPS_GENERATE} steps)` },
+                      { value: String(IMAGE_STEPS_BALANCED), label: `Balanced (${IMAGE_STEPS_BALANCED} steps)` },
+                    ]}
+                    trigger={
+                      <>
+                        <span>{zImageStepsChoice(settings.zImageSteps) === IMAGE_STEPS_BALANCED ? 'Balanced' : 'Fast'}</span>
+                        <ChevronUp className="h-3 w-3 text-zinc-500" />
+                      </>
+                    }
+                  />
+                )}
 
                 {/* Variation boost: the turbo image models barely change composition across seeds,
                     so this perturbs the prompt embeddings on the first step(s) (local only). */}
@@ -1821,25 +1883,12 @@ function PromptBar({
                 )}
 
                 {dfrToggle && (
-                  <button
-                    type="button"
-                    onClick={dfrToggle.onToggle}
-                    disabled={dfrToggle.blockedReason !== null}
-                    aria-pressed={dfrToggle.on && dfrToggle.blockedReason === null && !dfrToggle.needsDownload}
-                    title={dfrToggle.blockedReason ?? (dfrToggle.needsDownload
-                      ? 'Download the detail LoRA to use DFR'
-                      : 'DFR detail pass: sharper detail, longer render')}
-                    className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium flex-shrink-0 disabled:opacity-30 disabled:cursor-not-allowed ${
-                      dfrToggle.on && dfrToggle.blockedReason === null && !dfrToggle.needsDownload
-                        ? 'bg-[rgb(var(--accent)/0.25)] text-white ring-1 ring-[rgb(var(--accent)/0.6)]'
-                        : 'text-zinc-300 hover:bg-zinc-800'
-                    }`}
-                  >
-                    {dfrToggle.needsDownload
-                      ? <Download className="h-3.5 w-3.5" />
-                      : <Sparkles className="h-3.5 w-3.5" />}
-                    DFR {dfrToggle.on && dfrToggle.blockedReason === null && !dfrToggle.needsDownload ? 'On' : 'Off'}
-                  </button>
+                  <DetailSwitchButton
+                    {...dfrToggle}
+                    label="DFR"
+                    hint="DFR detail pass: sharper detail, longer render"
+                    downloadHint="Download the detail LoRA to use DFR"
+                  />
                 )}
               </>
             ) : (
@@ -2136,6 +2185,7 @@ const DEFAULT_VIDEO_SETTINGS = {
   audio: true,
   imageEditStrength: 0.6,
   imageVariation: 0,
+  zImageSteps: IMAGE_STEPS_GENERATE,
 }
 
 const isImagePath = (path: string) => /\.(png|jpe?g|webp|bmp)$/i.test(path)
@@ -2319,6 +2369,8 @@ export function GenSpace() {
   } | null>(null)
   const icLoraSubmissionRef = useRef<{
     prompt: string
+    // Set at the click when the finished clip should get a Refine 2x copy.
+    autoEnhance?: { seed: ReturnType<typeof pickJobSeed> }
     // Catalog IC-LoRA recipe, saved with the clip so Regenerate can rebuild the run.
     recipe?: {
       icLoraId?: string
@@ -2359,8 +2411,20 @@ export function GenSpace() {
     setDfrEnabled(next)
     try { localStorage.setItem('genspace.useDfr', String(next)) } catch { /* convenience only */ }
   }
-  // Who asked for the LoRA: only the DFR button switches DFR on once it arrives.
-  const [dfrDownloadFor, setDfrDownloadFor] = useState<'toggle' | 'enhance' | null>(null)
+  // Ingredients Auto Enhance: remembered like DFR, off until switched on.
+  const [autoEnhance, setAutoEnhance] = useState(() => {
+    try { return localStorage.getItem('genspace.ingredientsAutoEnhance') === 'true' } catch { return false }
+  })
+  const saveAutoEnhance = (next: boolean) => {
+    setAutoEnhance(next)
+    try { localStorage.setItem('genspace.ingredientsAutoEnhance', String(next)) } catch { /* convenience only */ }
+  }
+  // Why a finished clip was not enhanced (a notice, not an error, so the queue keeps going).
+  const [autoEnhanceNotice, setAutoEnhanceNotice] = useState<string | null>(null)
+  // Holds the queue while a finished clip is saved, so its Enhance runs before the next job.
+  const autoEnhanceHoldRef = useRef(false)
+  // Who asked for the LoRA: only that switch turns on once it arrives.
+  const [dfrDownloadFor, setDfrDownloadFor] = useState<'toggle' | 'auto' | 'enhance' | null>(null)
   const continuationPendingRef = useRef(false)
   const continuationProcessedRef = useRef<string | null>(null)
   // The seed frame (source clip's last frame) for the pending continuation, used to
@@ -2392,7 +2456,8 @@ export function GenSpace() {
     cancelEnhanceDetail,
     resetEnhanceDetail,
   } = useEnhanceDetail()
-  const enhanceSubmissionRef = useRef<{ source: Asset; method: EnhanceMethod; scale: EnhanceScale } | null>(null)
+  // `auto`: started by Ingredients Auto Enhance, so the Output panel follows it too.
+  const enhanceSubmissionRef = useRef<{ source: Asset; method: EnhanceMethod; scale: EnhanceScale; auto: boolean } | null>(null)
   const [enhanceTarget, setEnhanceTarget] = useState<Asset | null>(null)
   const canEnhanceDetail = !shouldVideoGenerateWithLtxApi && (dfrAvailable || dfrDownloadable)
   const handleEnhanceClick = useCallback((asset: Asset) => {
@@ -2585,6 +2650,9 @@ export function GenSpace() {
   const isCatalogIcLora = selectedIcLora !== null
   // Ingredients IC-LoRA: its input is a reference sheet, which Prompt with Claude can describe.
   const isIngredientsMode = mode === 'ic-lora' && selectedIcLora?.id === 'ingredients'
+  const autoEnhanceBlockedReason = Number(controlValues.duration ?? 0) > ENHANCE_MAX_SECONDS
+    ? 'Auto Enhance works on clips up to 5 seconds'
+    : null
 
   // Default the IC-LoRA picker to Ingredients (vs the built-in Canny Edges) each time IC-LoRA
   // mode is entered from the mode dropdown — saves a click. Wrinkles this handles:
@@ -2634,7 +2702,7 @@ export function GenSpace() {
     }
     wantIcLoraDefaultRef.current = false
     showIngredientsDownloadRef.current = false
-    // Applies the catalog default_settings (Stage 2 off, LoRA-in-S2, res ×2, strength 1.4) via
+    // Applies the catalog default_settings (Stage 2 off, res ×2, strength 1.4) via
     // onSelectIcLora — no separate settings step needed here.
     selectIcLora(item)
   }, [mode, icLoras, icLoraItems, selectIcLora, setLibraryModalOpen])
@@ -3112,6 +3180,8 @@ export function GenSpace() {
           variations: s.variations ?? prev.variations,
           imageEditStrength: s.imageEditStrength ?? prev.imageEditStrength,
           imageVariation: s.imageVariation ?? prev.imageVariation,
+          ...(ctx.genType === 'image' && !ctx.inputImageUrl && s.imageModel !== 'krea-2-turbo'
+            ? { zImageSteps: zImageStepsChoice(s.imageSteps) } : {}),
         }))
         generateSubmissionRef.current = {
           kind: ctx.genType === 'image' ? 'image' : 'video',
@@ -3435,9 +3505,11 @@ export function GenSpace() {
         resetEnhanceDetail()
         return
       }
-      const { source, method, scale } = submission
+      const { source, method, scale, auto } = submission
       // From the file itself: the source may have no saved length, and the timeline needs one.
       const measuredDuration = await probeVideoDuration(pathToFileUrl(copied.path))
+      // Added in the same tick as the asset below, so the deleted-clip check sees both.
+      if (auto) setIcLoraOutput(h => addEnhancedClip(h, { path: copied.path, renderMs }, source.path))
       addAsset(currentProjectId, {
         type: 'video',
         path: copied.path,
@@ -3590,6 +3662,28 @@ export function GenSpace() {
     localStorage.removeItem(GENERATION_RECOVERY_KEY)
     // Wall-clock render time, shown on the asset tile and in the preview like other generations.
     const icLoraRenderMs = generationStartRef.current != null ? Date.now() - generationStartRef.current : undefined
+    // Set before the queue effect below runs, so no waiting job slips in ahead of the Enhance.
+    if (submission.autoEnhance) autoEnhanceHoldRef.current = true
+    const releaseQueue = () => {
+      if (!submission.autoEnhance) return
+      autoEnhanceHoldRef.current = false
+      setDispatchTick(t => t + 1)
+    }
+    // Puts the Refine 2x of the saved clip at the front of the queue, or says why it can't.
+    const queueAutoEnhance = async (source: Asset, width: number | undefined, height: number | undefined) => {
+      if (!submission.autoEnhance) return
+      const seconds = await probeVideoDuration(pathToFileUrl(source.path))
+      const reason = !width || !height || seconds === undefined
+        ? 'The clip could not be read'
+        : enhanceBlockedReason({ width, height, seconds }, 2)
+      if (reason !== null) {
+        const size = width && height ? ` (${width}x${height})` : ''
+        setAutoEnhanceNotice(`Auto Enhance skipped this clip${size}: ${reason}. The original is saved.`)
+        return
+      }
+      const job = enhanceJob({ ...source, duration: seconds }, 'refine', 2, submission.autoEnhance.seed, true)
+      setGenQueue(prev => [{ id: `q-auto-${Date.now().toString(36)}`, ...job }, ...prev])
+    }
 
     ;(async () => {
       const copied = await addVisualAssetToProject(icLoraResult.videoPath, currentProjectId, 'video')
@@ -3598,8 +3692,10 @@ export function GenSpace() {
         setLocalError(createLocalGenerationError('Failed to save IC-LoRA output to project storage.'))
         setActiveIcLoraSource(null)
         resetIcLora()
+        releaseQueue()
         return
       }
+      let saved: Asset | null = null
 
       // Added in the same tick as the asset below, so the deleted-clip check sees both.
       setIcLoraOutput(h => addOutputClip(h, { path: copied.path, renderMs: icLoraRenderMs }))
@@ -3616,6 +3712,7 @@ export function GenSpace() {
             height: copied.height,
             createdAt: Date.now(),
           })
+          saved = { ...sourceAsset, type: 'video', path: copied.path, prompt: submission.prompt, resolution: '' }
           if (activeIcLoraSource.linkedClipIds?.length) {
             setPendingIcLoraUpdate({
               assetId: sourceAsset.id,
@@ -3625,7 +3722,7 @@ export function GenSpace() {
           }
         }
       } else {
-        addAsset(currentProjectId, {
+        saved = addAsset(currentProjectId, {
           type: 'video',
           path: copied.path,
           bigThumbnailPath: copied.bigThumbnailPath,
@@ -3668,6 +3765,11 @@ export function GenSpace() {
       }
 
       setActiveIcLoraSource(null)
+      try {
+        if (saved) await queueAutoEnhance(saved, copied.width, copied.height)
+      } finally {
+        releaseQueue()
+      }
     })()
   }, [icLoraResult, isIcLoraGenerating, currentProjectId, activeProject?.assets, activeIcLoraSource, addAsset, addTakeToAsset, setPendingIcLoraUpdate])
   
@@ -3750,7 +3852,7 @@ export function GenSpace() {
               audio: false,
               cameraMotion: 'none',
               imageAspectRatio: usedSettings.imageAspectRatio || usedSettings.aspectRatio,
-              imageSteps: editContext ? IMAGE_STEPS_EDIT : IMAGE_STEPS_GENERATE,
+              imageSteps: editContext ? IMAGE_STEPS_EDIT : usedSettings.imageSteps,
               ...(editContext ? { inputImageUrl: editContext.source, imageEditStrength: editContext.strength } : {}),
               ...(!editContext && usedSettings.imageVariation ? { imageVariation: usedSettings.imageVariation } : {}),
             },
@@ -4099,15 +4201,28 @@ export function GenSpace() {
     return snippet ? `${kind} · ${snippet.length > 48 ? `${snippet.slice(0, 48)}…` : snippet}` : kind
   }
 
-  const startEnhanceDetail = async (source: Asset, method: EnhanceMethod, scale: EnhanceScale) => {
-    setEnhanceTarget(null)
-    const seed = pickJobSeed(appSettings)
-    await startOrQueue(queueLabel('Enhance', source.prompt), async () => {
-      enhanceSubmissionRef.current = { source, method, scale }
+  const enhanceJob = (
+    source: Asset,
+    method: EnhanceMethod,
+    scale: EnhanceScale,
+    seed: ReturnType<typeof pickJobSeed>,
+    auto: boolean,
+  ) => {
+    const label = queueLabel(auto ? 'Auto Enhance' : 'Enhance', source.prompt)
+    const run = async () => {
+      setActiveJobLabel(label)
+      enhanceSubmissionRef.current = { source, method, scale, auto }
       // If the project is left mid-run, the result is still imported as a video clip.
       await writeRecoveryContext({ prompt: source.prompt })
       void submitEnhanceDetail({ videoPath: source.path, prompt: source.prompt, method, scale, seed })
-    })
+    }
+    return { label, run }
+  }
+
+  const startEnhanceDetail = async (source: Asset, method: EnhanceMethod, scale: EnhanceScale) => {
+    setEnhanceTarget(null)
+    const { label, run } = enhanceJob(source, method, scale, pickJobSeed(appSettings), false)
+    await startOrQueue(label, run)
   }
 
   const handleGenerate = async () => {
@@ -4120,9 +4235,12 @@ export function GenSpace() {
       // Catalog IC-LoRA mode: the backend resolves catalog weights and builds the control
       // video from the user's input via the IC-LoRA's preprocessing pipeline.
       if (isCatalogIcLora && selectedIcLora) {
+        const enhanceAfter = isIngredientsMode && autoEnhance && dfrAvailable && autoEnhanceBlockedReason === null
+        setAutoEnhanceNotice(null)
         await startOrQueue(queueLabel('IC-LoRA', prompt), async () => {
           icLoraSubmissionRef.current = {
             prompt,
+            autoEnhance: enhanceAfter ? { seed } : undefined,
             recipe: {
               icLoraId: selectedIcLora.id,
               variantId: selectedIcLoraVariantId ?? undefined,
@@ -4275,8 +4393,8 @@ export function GenSpace() {
         cameraMotion: 'none',
         imageResolution: settings.imageResolution,
         imageAspectRatio: settings.aspectRatio ?? '16:9',
-        // FORK: Krea 2 Turbo runs at IMAGE_STEPS_KREA2; Z-Image is fine at 4. Editing uses IMAGE_STEPS_EDIT.
-        imageSteps: editSource ? IMAGE_STEPS_EDIT : (allowedImageModel(settings.imageModel, krea2Enabled) === 'krea-2-turbo' ? IMAGE_STEPS_KREA2 : IMAGE_STEPS_GENERATE),
+        // FORK: Krea 2 Turbo runs at IMAGE_STEPS_KREA2; Z-Image follows the Quality menu. Editing uses IMAGE_STEPS_EDIT.
+        imageSteps: editSource ? IMAGE_STEPS_EDIT : (allowedImageModel(settings.imageModel, krea2Enabled) === 'krea-2-turbo' ? IMAGE_STEPS_KREA2 : zImageStepsChoice(settings.zImageSteps)),
         imageModel: allowedImageModel(settings.imageModel, krea2Enabled),
         variations: settings.variations,
         imageEditStrength: settings.imageEditStrength,
@@ -4458,6 +4576,8 @@ export function GenSpace() {
         // Image assets store the placeholder model 'fast'; the real image model is in modelLabel.
         ...(params.modelLabel === 'Krea 2 Turbo' ? { imageModel: allowedImageModel('krea-2-turbo', krea2Enabled) }
           : params.modelLabel === 'Z-Image Turbo' ? { imageModel: 'z-image-turbo' } : {}),
+        ...(params.modelLabel === 'Z-Image Turbo' && params.mode === 'text-to-image'
+          ? { zImageSteps: zImageStepsChoice(params.imageSteps) } : {}),
       } : {}),
     }))
     // Reproduce exactly: lock the asset's seed (the prompt bar shows Locked; one click
@@ -4734,7 +4854,7 @@ export function GenSpace() {
   // Next job in line: starts once the slot is free, the last result has been saved, and no
   // error is waiting to be read. Jobs wait in the order shown in the queue panel.
   useEffect(() => {
-    if (genQueue.length === 0 || launchingRef.current) return
+    if (genQueue.length === 0 || launchingRef.current || autoEnhanceHoldRef.current) return
     // An IC-LoRA result stays on screen in the Output panel after it is saved (it is never
     // reset), so "a result is held" must not block the queue forever: only wait while it is
     // still waiting to be saved (its submission is cleared as soon as the save starts).
@@ -5060,7 +5180,10 @@ export function GenSpace() {
     onControlChange,
   }
 
-  const icLoraShown = outputSelection(icLoraOutput, isIcLoraGenerating)
+  const isAutoEnhancing = isEnhancingDetail && enhanceSubmissionRef.current?.auto === true
+  const icLoraOutputRunning = isIcLoraGenerating || isAutoEnhancing
+  const icLoraShown = outputSelection(icLoraOutput, icLoraOutputRunning)
+  const icLoraShownEnhanced = activeProject?.assets?.find(a => a.path === icLoraShown.clip?.path)?.enhancedDetail
 
   const icLoraSpare = Math.max(
     0,
@@ -5464,9 +5587,9 @@ export function GenSpace() {
             initialVideoPath={icLoraInitial.videoPath}
             resetKey={icLoraPanelKey}
             fillHeight
-            isProcessing={isIcLoraGenerating}
-            processingStatus={icLoraStatus}
-            onCancel={cancel}
+            isProcessing={icLoraOutputRunning}
+            processingStatus={isAutoEnhancing ? 'Enhancing detail…' : icLoraStatus}
+            onCancel={isAutoEnhancing ? () => { void cancelEnhanceDetail() } : cancel}
             inputKind={selectedIcLora?.input?.kind ?? 'video'}
             selectedIcLoraId={selectedIcLoraId}
             allowsReferenceImage={selectedIcLora?.allows_reference_image ?? false}
@@ -5482,8 +5605,10 @@ export function GenSpace() {
             onConditioningStrengthChange={setIcLoraStrength}
             outputVideoPath={icLoraShown.clip?.path ?? null}
             outputRenderMs={icLoraShown.clip?.renderMs}
+            outputEnhanced={icLoraShownEnhanced}
+            runningLabel={isAutoEnhancing ? 'Enhancing detail' : undefined}
             outputPosition={{ index: icLoraShown.index, total: icLoraShown.total }}
-            onOutputStep={step => setIcLoraOutput(h => stepOutput(h, isIcLoraGenerating, step))}
+            onOutputStep={step => setIcLoraOutput(h => stepOutput(h, icLoraOutputRunning, step))}
             onOutputClear={() => setIcLoraOutput(EMPTY_IC_LORA_OUTPUT)}
             elapsedMs={elapsedMs}
             onChange={setIcLoraInput}
@@ -5573,6 +5698,12 @@ export function GenSpace() {
             <button onClick={() => setLoraNotice(null)} className="text-amber-300 hover:text-white">Dismiss</button>
           </div>
         )}
+        {autoEnhanceNotice && (
+          <div className="mx-auto mb-2 flex max-w-3xl items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            <span className="flex-1">{autoEnhanceNotice}</span>
+            <button onClick={() => setAutoEnhanceNotice(null)} className="text-amber-300 hover:text-white">Dismiss</button>
+          </div>
+        )}
         {mode === 'video' && isLocalMode && selectedLoras.length > 0 && (
           <SelectedLoraInfo items={selectedLoras.map(s => {
             const entry = loraLibrary.items.find(e => e.installedPath === s.ref)
@@ -5633,7 +5764,10 @@ export function GenSpace() {
         {dfrDownloadFor && (
           <DfrDownloadModal
             onClose={() => setDfrDownloadFor(null)}
-            onInstalled={() => { if (dfrDownloadFor === 'toggle') saveDfrEnabled(true) }}
+            onInstalled={() => {
+              if (dfrDownloadFor === 'toggle') saveDfrEnabled(true)
+              if (dfrDownloadFor === 'auto') saveAutoEnhance(true)
+            }}
           />
         )}
         {enhanceTarget && (
@@ -5664,6 +5798,17 @@ export function GenSpace() {
                 onToggle: () => {
                   if (dfrDownloadable) setDfrDownloadFor('toggle')
                   else saveDfrEnabled(!dfrEnabled)
+                },
+              }
+            : undefined}
+          autoEnhanceToggle={isIngredientsMode && canEnhanceDetail
+            ? {
+                on: autoEnhance,
+                blockedReason: autoEnhanceBlockedReason,
+                needsDownload: dfrDownloadable,
+                onToggle: () => {
+                  if (dfrDownloadable) setDfrDownloadFor('auto')
+                  else saveAutoEnhance(!autoEnhance)
                 },
               }
             : undefined}
@@ -5859,21 +6004,26 @@ export function GenSpace() {
                 onSave={(rect, upscaleTo, keyframes) => handleReframeSave(selectedAsset, rect, upscaleTo, keyframes)}
               />
             ) : selectedAsset.type === 'video' ? (
-              <video
-                key={selectedAsset.id}
-                ref={enlargedVideoRef}
-                src={pathToFileUrl(selectedAsset.path)}
-                controls
-                autoPlay
-                className="w-full rounded-xl object-contain max-h-[75vh]"
-                onContextMenu={(e) => onVideoSaveContextMenu(e, {
-                  sourcePath: selectedAsset.path,
-                  name: selectedAsset.prompt,
-                  onRegenerate: canRegenerateAsset(selectedAsset)
-                    ? () => { setSelectedAsset(null); handleRegenerate(selectedAsset) }
-                    : undefined,
-                })}
-              />
+              <div className="relative">
+                {selectedAsset.enhancedDetail && (
+                  <EnhancedBadge {...selectedAsset.enhancedDetail} className="top-3 left-3" />
+                )}
+                <video
+                  key={selectedAsset.id}
+                  ref={enlargedVideoRef}
+                  src={pathToFileUrl(selectedAsset.path)}
+                  controls
+                  autoPlay
+                  className="w-full rounded-xl object-contain max-h-[75vh]"
+                  onContextMenu={(e) => onVideoSaveContextMenu(e, {
+                    sourcePath: selectedAsset.path,
+                    name: selectedAsset.prompt,
+                    onRegenerate: canRegenerateAsset(selectedAsset)
+                      ? () => { setSelectedAsset(null); handleRegenerate(selectedAsset) }
+                      : undefined,
+                  })}
+                />
+              </div>
             ) : (
               <img
                 key={selectedAsset.id}
@@ -6126,6 +6276,8 @@ export function GenSpace() {
                     ? 'Image'
                     : selectedAsset.duration ? `${formatSeconds(selectedAsset.duration)}s` : null,
                   selectedAsset.generationParams?.seed != null ? `Seed ${selectedAsset.generationParams.seed}` : null,
+                  selectedAsset.type === 'image' && selectedAsset.generationParams?.imageSteps
+                    ? `${selectedAsset.generationParams.imageSteps} steps` : null,
                   selectedAsset.generationParams?.imageVariation ? `Variation ${Math.round(selectedAsset.generationParams.imageVariation * 100)}%` : null,
                   selectedAsset.renderMs != null ? `${formatClock(selectedAsset.renderMs)} render` : null,
                 ].filter(Boolean).join(' • ')}

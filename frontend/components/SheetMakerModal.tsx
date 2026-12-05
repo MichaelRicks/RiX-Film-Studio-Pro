@@ -106,7 +106,7 @@ export function buildSheetBrief(b: SheetBrief): string {
             ? [`Every image above with the role Outfit, Location or Prop gets its own panel on the sheet (${b.refs.map((r, i) => r.role === 'location' || r.role === 'prop' || r.role === 'outfit' ? `Image ${i + 1}: ${ROLES.find(x => x.id === r.role)?.label}` : '').filter(Boolean).join(', ')}). Do not drop any of them: count the panels against this list before you finish.`]
             : []),
           ...(b.refs.some(r => r.role === 'outfit')
-            ? ['Outfit: an Outfit image is attached, so the character WEARS that outfit in every full-body view of the turnaround (and its neckline or collar in the face close-up). It also gets its own garment panel, shown whole, front and back, never cropped. Ignore what the character wears in their own image, but keep their hair, headwear-free face and any accessories I did not replace.']
+            ? ['Outfit: an Outfit image is attached, so that outfit fills the headless body panel, shown whole on an invisible mannequin, front, side and back, never cropped (its neckline or collar also shows in the face close-ups). Ignore what the character wears in their own image, but keep their hair, headwear-free face and any accessories I did not replace.']
             : []),
           ...(b.refs.some(r => r.role === 'character') && !b.refs.some(r => r.role === 'outfit')
             ? [

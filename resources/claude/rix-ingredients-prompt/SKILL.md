@@ -165,6 +165,10 @@ appearance only. The video must be a different picture from it:
   that the character wears it, at the first mention and in every shot, with the head as it should
   look ("bare-headed, long black hair loose"). If the outfit panel shows a figure or model, say only
   the garment is taken from it, and that the face is the one from the character panel.
+- **Headless body panels are deliberate** (the sheet keeps faces only in the close-ups). Under
+  `Reference sheet:` describe such a panel as the outfit seen from the front, side and back, with no
+  mention of a mannequin or a missing head. In `Generated video:` the character wears it, with the
+  face and hair taken from the close-ups.
 - If the sheet carries several outfits or locations, name the one in use so it is not blended with
   the others.
 - A prop panel can become clothing: "She wears the dark olive short-sleeved t-shirt...".
