@@ -1,4 +1,4 @@
-import { dialog } from 'electron'
+import { clipboard, dialog, nativeImage } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { execFile } from 'child_process'
@@ -325,6 +325,19 @@ export function registerFileHandlers(): void {
       return { success: true, path: filePath }
     } catch (error) {
       logger.error( `Error saving binary file: ${error}`)
+      return { success: false, error: String(error) }
+    }
+  })
+
+  handle('copyImageToClipboard', async ({ path: imagePath }) => {
+    try {
+      validatePath(imagePath, getAllowedRoots())
+      const image = nativeImage.createFromPath(imagePath)
+      if (image.isEmpty()) throw new Error('Could not read the image')
+      clipboard.writeImage(image)
+      return { success: true }
+    } catch (error) {
+      logger.error(`Error copying image to clipboard: ${error}`)
       return { success: false, error: String(error) }
     }
   })

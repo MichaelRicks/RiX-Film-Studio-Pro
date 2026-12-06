@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { saveImageFile } from '../lib/video-save-actions'
+import { copyImageToClipboard, saveImageFile } from '../lib/video-save-actions'
 
 interface MenuState {
   x: number
@@ -19,7 +19,7 @@ interface MenuState {
 }
 
 const MENU_W = 168
-const MENU_H = 45
+const MENU_H = 76
 const ITEM_H = 31
 
 export function useImageSaveMenu() {
@@ -90,6 +90,14 @@ export function useImageSaveMenu() {
                 Send to Ingredients
               </button>
             )}
+            <button
+              style={itemStyle}
+              onMouseEnter={(e) => (e.currentTarget.style.background = '#27272a')}
+              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+              onClick={() => { void copyImageToClipboard(menu.sourcePath); setMenu(null) }}
+            >
+              Copy image
+            </button>
             <button
               style={itemStyle}
               onMouseEnter={(e) => (e.currentTarget.style.background = '#27272a')}

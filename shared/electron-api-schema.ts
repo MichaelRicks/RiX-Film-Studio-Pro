@@ -404,6 +404,10 @@ export const electronAPISchemas = {
     input: z.object({ filePath: z.string(), data: z.instanceof(ArrayBuffer) }),
     output: ipcResult({ path: z.string() }),
   },
+  copyImageToClipboard: {
+    input: z.object({ path: z.string() }),
+    output: ipcResult({}),
+  },
   copyFileToPath: {
     input: z.object({ srcPath: z.string(), destPath: z.string() }),
     output: ipcResult({ path: z.string() }),

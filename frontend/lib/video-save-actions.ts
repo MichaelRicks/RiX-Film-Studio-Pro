@@ -48,6 +48,22 @@ export function flashToast(message: string, isError = false): void {
   }, 2400)
 }
 
+/** Put a picture on the clipboard (as PNG) so it can be pasted into other apps. */
+export async function copyImageToClipboard(pathOrUrl: string): Promise<void> {
+  const api = window.electronAPI
+  if (!api?.copyImageToClipboard) {
+    flashToast('Copy unavailable — please restart the app', true)
+    return
+  }
+  try {
+    const result = await api.copyImageToClipboard({ path: fileUrlToPath(pathOrUrl) })
+    if (!result.success) throw new Error(result.error)
+    flashToast('Image copied')
+  } catch {
+    flashToast('Could not copy the image', true)
+  }
+}
+
 /**
  * Copy a video to a user-chosen location. `pathOrUrl` may be a raw filesystem
  * path (GenSpace asset) or a file:// URL (GPM lightbox media.src).

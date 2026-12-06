@@ -60,7 +60,17 @@ export function registerEditContextMenu(window: BrowserWindow): void {
   }
 
   window.webContents.on('context-menu', (_event, params) => {
-    if (!params.isEditable) return
+    // Pictures (outside text boxes): offer Copy image, which puts the picture on the
+    // clipboard so it can be pasted into other apps. Menus the page draws itself
+    // (e.g. the lightbox) call preventDefault and never reach here.
+    if (!params.isEditable) {
+      if (params.mediaType === 'image') {
+        Menu.buildFromTemplate([
+          { label: 'Copy image', click: () => window.webContents.copyImageAt(params.x, params.y) },
+        ]).popup()
+      }
+      return
+    }
 
     const { editFlags } = params
     const template: MenuItemConstructorOptions[] = []
