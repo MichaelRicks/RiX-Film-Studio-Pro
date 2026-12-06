@@ -4731,7 +4731,7 @@ export function GenSpace() {
       duration: videoAsset.duration,
     })
     setRetakePanelKey((prev) => prev + 1)
-  }, [])
+  }, [canUseRetake])
 
   const handleExtend = useCallback((videoAsset: Asset) => {
     if (!canUseExtend) return
@@ -5088,8 +5088,8 @@ export function GenSpace() {
       onCreateVideo={handleCreateVideo}
       onRegenerate={handleRegenerate}
       onEditImage={handleEditImage}
-      onRetake={handleRetake}
-      onExtend={handleExtend}
+      onRetake={canUseRetake ? handleRetake : undefined}
+      onExtend={canUseExtend ? handleExtend : undefined}
       onContinue={handleContinue}
       onIcLora={!forceApiGenerations ? handleIcLora : undefined}
       onEnhance={canEnhanceDetail ? handleEnhanceClick : undefined}
@@ -5108,7 +5108,7 @@ export function GenSpace() {
   }), [
     // measuredRatiosVersion: bumps when measuredRatiosRef gains entries, so ratios are re-read.
     filteredAssets, bins, sendToNewTimeline, handleDelete, handleDragStart, handleCreateVideo, handleRegenerate,
-    handleRetake, handleExtend, handleIcLora, forceApiGenerations, currentProjectId,
+    handleRetake, handleExtend, canUseRetake, canUseExtend, handleIcLora, forceApiGenerations, currentProjectId,
     canEnhanceDetail, handleEnhanceClick, canUseIcLora, sendToIngredients,
     toggleFavorite, updateAsset, setSelectedAsset, setCreatingTagFor,
     selectMode, selectedIds, toggleSelect, natural, handleMediaMeasured, measuredRatiosVersion,
@@ -6101,20 +6101,24 @@ export function GenSpace() {
                       Enhance
                     </button>
                   )}
-                  <button
-                    onClick={() => { const a = selectedAsset; setSelectedAsset(null); handleRetake(a) }}
-                    className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium flex items-center gap-2 transition-colors"
-                  >
-                    <Scissors className="h-4 w-4" />
-                    Retake
-                  </button>
-                  <button
-                    onClick={() => { const a = selectedAsset; setSelectedAsset(null); handleExtend(a) }}
-                    className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium flex items-center gap-2 transition-colors"
-                  >
-                    <MoveHorizontal className="h-4 w-4" />
-                    Extend
-                  </button>
+                  {canUseRetake && (
+                    <button
+                      onClick={() => { const a = selectedAsset; setSelectedAsset(null); handleRetake(a) }}
+                      className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium flex items-center gap-2 transition-colors"
+                    >
+                      <Scissors className="h-4 w-4" />
+                      Retake
+                    </button>
+                  )}
+                  {canUseExtend && (
+                    <button
+                      onClick={() => { const a = selectedAsset; setSelectedAsset(null); handleExtend(a) }}
+                      className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium flex items-center gap-2 transition-colors"
+                    >
+                      <MoveHorizontal className="h-4 w-4" />
+                      Extend
+                    </button>
+                  )}
                   {!forceApiGenerations && (
                     <button
                       onClick={() => { const a = selectedAsset; setSelectedAsset(null); handleIcLora(a) }}
