@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { clampKeyframeStrength } from '../lib/keyframe-strength.ts'
-import { MOTION_PRESET_IDS } from '../../shared/clip-motion'
+import { MOTION_PRESET_IDS } from '../../shared/clip-motion.ts'
 
 export const generationModeValues = [
   'text-to-video',

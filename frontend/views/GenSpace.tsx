@@ -966,6 +966,7 @@ function PromptBar({
   advancedToggle,
   dfrToggle,
   autoEnhanceToggle,
+  longClipWarning,
   canUndoPrompt,
   onUndoPrompt,
   canRedoPrompt,
@@ -1060,6 +1061,7 @@ function PromptBar({
   dfrToggle?: DetailSwitch
   /** Ingredients only: queue a Refine 2x copy of each finished clip. */
   autoEnhanceToggle?: DetailSwitch
+  longClipWarning?: string | null
   canUndoPrompt?: boolean
   onUndoPrompt?: () => void
   canRedoPrompt?: boolean
@@ -1649,6 +1651,7 @@ function PromptBar({
               downloadHint="Download the detail LoRA to use Auto Enhance"
             />
           )}
+          {longClipWarning && (<span className="px-2 text-[10px] text-amber-400" title={longClipWarning}>⚠ {longClipWarning}</span>)}
         </>
         ) : mode === 'image' ? (
           <>
@@ -2650,6 +2653,9 @@ export function GenSpace() {
   const isCatalogIcLora = selectedIcLora !== null
   // Ingredients IC-LoRA: its input is a reference sheet, which Prompt with Claude can describe.
   const isIngredientsMode = mode === 'ic-lora' && selectedIcLora?.id === 'ingredients'
+  const ingredientsLongClipWarning = isIngredientsMode && icLoraSkipStage2 && Number(controlValues.duration ?? 0) >= 8
+    ? 'Clips of 8 s or more with Stage 2 off can stall or fill memory. 5-6 s is safest.'
+    : null
   const autoEnhanceBlockedReason = Number(controlValues.duration ?? 0) > ENHANCE_MAX_SECONDS
     ? 'Auto Enhance works on clips up to 5 seconds'
     : null
@@ -5801,6 +5807,7 @@ export function GenSpace() {
                 },
               }
             : undefined}
+          longClipWarning={ingredientsLongClipWarning}
           autoEnhanceToggle={isIngredientsMode && canEnhanceDetail
             ? {
                 on: autoEnhance,
