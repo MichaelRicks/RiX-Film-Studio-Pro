@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import torch
 from diffusers import BitsAndBytesConfig  # type: ignore[reportPrivateImportUsage]
 from diffusers import Krea2Pipeline  # type: ignore[reportUnknownVariableType]
@@ -208,34 +209,60 @@ class Krea2ImageGenerationPipeline:
             height = max(16, int(height * scale) // 16 * 16)
 
         device = self._resolve_generator_device()
-        generator = torch.Generator(device=device).manual_seed(seed)
         pipeline = cast(Any, self.pipeline)
         prompt_kwargs, callback, callback_inputs = self._variation_inputs(
             pipeline, prompt, seed, variation, num_inference_steps
         )
 
-        try:
-            output = pipeline(
-                **prompt_kwargs,
-                height=height,
-                width=width,
-                guidance_scale=guidance_scale,
-                num_inference_steps=num_inference_steps,
-                generator=generator,
-                output_type="pil",
-                return_dict=True,
-                # Poll the cooperative cancel Event between denoising steps so Stop
-                # actually aborts a Krea 2 run (this was missing, unlike the Z-Image
-                # path, so cancel spun forever and only exiting the app freed the GPU).
-                callback_on_step_end=callback,
-                callback_on_step_end_tensor_inputs=callback_inputs,
-            )
-        finally:
-            # Leftover allocator cache would starve the next run.
-            sync_device(device)
-            empty_device_cache(device)
+        # Krea 2 occasionally returns NaN pixels, which save as an all-black image. Seen in the
+        # app (2026-12-09: 2 of 3 runs in a row) but not reproducible headless with the same
+        # prompt and seeds, so it is not deterministic: check every result, log the step where
+        # the latents first went non-finite, and run the same seed once more before failing.
+        images: list[PILImageType] | None = None
+        for attempt in (1, 2):
+            first_bad_step: list[int] = []
+            step_callback = self._nan_watch(callback, first_bad_step)
+            tensor_inputs = callback_inputs if "latents" in callback_inputs else [*callback_inputs, "latents"]
+            generator = torch.Generator(device=device).manual_seed(seed)
+            try:
+                output = pipeline(
+                    **prompt_kwargs,
+                    height=height,
+                    width=width,
+                    guidance_scale=guidance_scale,
+                    num_inference_steps=num_inference_steps,
+                    generator=generator,
+                    output_type="np",
+                    return_dict=True,
+                    # Poll the cooperative cancel Event between denoising steps so Stop
+                    # actually aborts a Krea 2 run (this was missing, unlike the Z-Image
+                    # path, so cancel spun forever and only exiting the app freed the GPU).
+                    callback_on_step_end=step_callback,
+                    callback_on_step_end_tensor_inputs=tensor_inputs,
+                )
+            finally:
+                # Leftover allocator cache would starve the next run.
+                sync_device(device)
+                empty_device_cache(device)
 
-        result = self._normalize_output(output)
+            frames = np.asarray(getattr(output, "images", None))
+            if frames.size and np.isfinite(frames).all():
+                images = pipeline.image_processor.numpy_to_pil(np.clip(frames, 0.0, 1.0))
+                break
+            where = (
+                f"latents went non-finite at denoising step {first_bad_step[0] + 1}/{num_inference_steps}"
+                if first_bad_step
+                else "latents stayed finite, so the VAE decode produced the NaNs"
+            )
+            logger.warning(
+                "Krea 2 produced NaN pixels (attempt %d of 2, seed %d, %dx%d): %s", attempt, seed, width, height, where
+            )
+        if images is None:
+            raise RuntimeError(
+                "Krea 2 returned an empty (black) image twice in a row. Try again, or use another seed."
+            )
+
+        result = self._normalize_output(_Krea2Output(images=images))
         if (width, height) != (requested_width, requested_height):
             # Deliver the size the caller asked for; Lanczos upscale from the
             # model's native ~1 MP is visually clean and keeps VRAM bounded.
@@ -245,6 +272,18 @@ class Krea2ImageGenerationPipeline:
                 ]
             )
         return result
+
+    @staticmethod
+    def _nan_watch(callback: Any, first_bad_step: list[int]) -> Any:
+        """Wraps the step callback to note the first step whose latents are not finite."""
+
+        def watched(pipe: object, step_index: int, timestep: object, kwargs: dict[str, Any]) -> dict[str, Any]:
+            latents = kwargs.get("latents")
+            if not first_bad_step and isinstance(latents, torch.Tensor) and not torch.isfinite(latents).all():
+                first_bad_step.append(step_index)
+            return cast(dict[str, Any], callback(pipe, step_index, timestep, kwargs))
+
+        return watched
 
     # Variation boost (see variation_boost.py). Krea 2 embeds are
     # [batch, seq, text_layers, dim] with a padding mask; noise on padded positions is
