@@ -32,6 +32,7 @@ import { useIcLoraLibrary } from '../hooks/use-ic-lora-library'
 import { useLoraLibrary } from '../hooks/use-lora-library'
 import { PromptWithClaudeModal } from '../components/PromptWithClaudeModal'
 import { SheetMakerModal } from '../components/SheetMakerModal'
+import { RecreateImageModal, type ImageClaudeTool } from '../components/RecreateImageModal'
 import { SavePromptDialog } from '../components/SavePromptDialog'
 import { registerGenerationPromptTarget } from '../lib/generation-prompt-bridge'
 import { usePromptEnhancerProvider, type EnhanceProvider } from '../hooks/use-prompt-enhancer-provider'
@@ -3973,7 +3974,10 @@ export function GenSpace() {
   // history as an Enhance result.
   const [promptWithClaudeOpen, setPromptWithClaudeOpen] = useState(false)
   // Image mode: "Prompt with Claude" asks the reference-sheet questions instead (rix-ingredients-sheet).
+  // Its second tab, "Recreate an image's look" (rix-recreate-image), opens RecreateImageModal; the
+  // last tab used is the one that opens next time.
   const [sheetMakerOpen, setSheetMakerOpen] = useState(false)
+  const [imageClaudeTool, setImageClaudeTool] = useState<ImageClaudeTool>('sheet')
   const promptRef = useRef(prompt)
   promptRef.current = prompt
   // Saving is only ever the "Save prompt" button; Claude's folder suggestion is kept to prefill it.
@@ -5735,7 +5739,8 @@ export function GenSpace() {
           />
         )}
 
-        {sheetMakerOpen && <SheetMakerModal inputImage={inputImage} onUseCanvas={setInputImage} onClearInput={() => setInputImage(null)} onCleanup={(p, pr) => { setInputImage(p); setPrompt(pr) }} onClose={() => setSheetMakerOpen(false)} />}
+        {sheetMakerOpen && imageClaudeTool === 'sheet' && <SheetMakerModal inputImage={inputImage} onUseCanvas={setInputImage} onClearInput={() => setInputImage(null)} onCleanup={(p, pr) => { setInputImage(p); setPrompt(pr) }} onSwitch={setImageClaudeTool} onClose={() => setSheetMakerOpen(false)} />}
+        {sheetMakerOpen && imageClaudeTool === 'recreate' && <RecreateImageModal inputImage={inputImage} onClearInput={() => setInputImage(null)} onSetAspect={(a) => setSettings(prev => ({ ...prev, aspectRatio: a }))} onSwitch={setImageClaudeTool} onClose={() => setSheetMakerOpen(false)} />}
 
         {promptWithClaudeOpen && (
           <PromptWithClaudeModal

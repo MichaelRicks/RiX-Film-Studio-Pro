@@ -9,6 +9,7 @@ import { CropImageDialog } from './CropImageDialog'
 import { FILE_DND, type LibFile } from './gpm/DownloadsBrowser'
 import { GPM_IMAGE_DND_TYPE, saveDataUrlToTempFile, type GpmDndImage } from './gpm/gpm-image-file'
 import { imagePathsFromDataTransfer } from '../lib/keyframe-drop'
+import { ImageClaudeTabs, type ImageClaudeTool } from './RecreateImageModal'
 
 /**
  * "Prompt with Claude" in Image mode: asks the questions the rix-ingredients-sheet skill needs
@@ -126,7 +127,9 @@ export function buildSheetBrief(b: SheetBrief): string {
   ].join('\n')
 }
 
-export function SheetMakerModal({ inputImage = null, onUseCanvas, onCleanup, onClearInput, onClose }: {
+export function SheetMakerModal({ inputImage = null, onUseCanvas, onCleanup, onClearInput, onSwitch, onClose }: {
+  /** Switches to the other Image-mode Claude tool (Recreate an image's look). */
+  onSwitch?: (t: ImageClaudeTool) => void
   /** Clears RiX's Image input, so a text-only sheet is a brand-new image, not an edit of a photo. */
   onClearInput?: () => void
   /** Loads an image as the Image input and fills the prompt box (for the clean-background helper). */
@@ -385,6 +388,7 @@ export function SheetMakerModal({ inputImage = null, onUseCanvas, onCleanup, onC
             <X className="h-5 w-5" />
           </button>
         </div>
+        {!run && <ImageClaudeTabs active="sheet" onSwitch={onSwitch ? (t) => { c.cancel(); onSwitch(t) } : undefined} />}
 
         <div className="p-6 overflow-y-auto flex-1 space-y-4">
           {conn && !c.connected ? (

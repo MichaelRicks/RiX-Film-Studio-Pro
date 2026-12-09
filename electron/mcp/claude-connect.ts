@@ -23,7 +23,8 @@ import { logger } from '../logger'
 // rix-ingredients-prompt: the same, when the image is a character/reference sheet.
 // rix-lens: the Natural / Cinematic / Blockbuster look and flare switch picked in that same dialog.
 // rix-ingredients-sheet: writes the still-image prompts that make the reference sheets for rix-ingredients-prompt.
-const SKILL_NAMES = ['rix-editor', 'rix-prompt', 'rix-ingredients-prompt', 'rix-lens', 'rix-ingredients-sheet'] as const
+// rix-recreate-image: turns an image the user likes into a prompt for a new image with the same look.
+const SKILL_NAMES = ['rix-editor', 'rix-prompt', 'rix-ingredients-prompt', 'rix-lens', 'rix-ingredients-sheet', 'rix-recreate-image'] as const
 type SkillName = (typeof SKILL_NAMES)[number]
 // Dev builds register under their own name: they have a different token than an
 // installed build on the same machine, and sharing one name would make each
@@ -42,6 +43,7 @@ export const ALLOW_RULES = [
   'Skill(rix-ingredients-prompt)',
   'Skill(rix-lens)',
   'Skill(rix-ingredients-sheet)',
+  'Skill(rix-recreate-image)',
 ]
 const skillDir = (name: SkillName) => path.join(os.homedir(), '.claude', 'skills', name)
 const skillPath = (name: SkillName) => path.join(skillDir(name), 'SKILL.md')
