@@ -136,9 +136,17 @@ angle at each cut. No "Shot 1:" labels. Open on a medium shot that shows both ch
   scarlet gown turns into the light."
 - **Carry the action through the cut.** When something is already happening, say that the cut
   continues it and restate the action at the same pace and in the same direction. Weak: "Hard cut to
-  a close-up of her face." Better: "Hard cut to a close-up from the side that continues the walk:
-  the same woman in the same scarlet gown walks on at the same slow pace." Keep it as small as the
-  anatomy rules allow. If nothing is in motion, carry the held pose, gaze or sound across.
+  a close-up of her face." Better: "Hard cut to a close-up from the same side that continues the
+  walk: the same woman in the same scarlet gown walks on toward screen right at the same slow pace."
+  Keep it as small as the anatomy rules allow. If nothing is in motion, carry the held pose, gaze or
+  sound across.
+- **Keep the camera on one side (the 180-degree line).** The model swings the camera around and
+  flips the character left to right between cuts unless every shot pins it down. In the first shot
+  say which way the character faces or travels on screen ("facing screen right", "walking from
+  screen left toward screen right"), and repeat it, word for word, in every later shot, close-ups
+  included: "Hard cut to a close-up from the same side, still facing screen right." Change the angle
+  only on that side (more frontal, more side-on, higher, lower). Never write reverse angle, from
+  behind, the other side, opposite side, orbit or turning around.
 - Unless an action is being carried through a cut, end the shot on a still, held moment. The last
   shot always ends on one.
 

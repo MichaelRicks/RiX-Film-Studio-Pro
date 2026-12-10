@@ -203,9 +203,26 @@ show" made both people turn and stare into it. So:
   looks down or away, say at what, then bring the eyes back.
 - One person alone: give them something in the scene to look at in every shot.
 
-**Screen direction.** Say which side each person is on and which way they face ("on the left...
-facing screen right"). Keep it in every shot: the camera never crosses to the other side of them.
-With one person, they face the same screen side throughout.
+**Screen direction (the 180-degree line).** The model has no idea of the line; told only "don't cross
+it", it still swings the camera around and flips people left to right between cuts. So write the
+line into every shot instead:
+- **Pick the camera's side once and name it with a fixed thing in the set**: "the camera stays on
+  the near side of the table, facing the far wall with the window". Then open every later shot
+  with it, in the same words: "from the same near side of the table". All angle changes happen on
+  that side (more frontal, more side-on, higher, lower, closer); the camera never goes around.
+- **Restate each person's screen side and facing in every shot they are in, singles included**:
+  "the older man, facing screen right" / "the young woman, facing screen left". A single of the man
+  always has him facing screen right; a single of the woman always has her facing screen left.
+  Never let a closer shot drop the facing words.
+- **The background must agree with the side.** In a single, name the landmark that really sits
+  behind that person from the camera's side (per the **Set map**). Never show, in a closer shot, a
+  landmark that is behind the camera.
+- **Moving people keep their direction of travel**: "walking from screen left toward screen right"
+  in the first shot, and "still walking toward screen right" in every later one, close-ups of feet
+  or faces included. Never cut to a head-on, from-behind or other-side angle of a moving person.
+- **Never write words that invite a crossing**: reverse angle, reverse shot, the opposite side,
+  from behind, the other side of the table, turning around them, orbit, 180.
+- One person: they face the same screen side throughout, and you still write it in every shot.
 
 **Dialogue: mediums and close-ups only, never a wide** (lip sync in a wide looks wrong). At most
 one short line per shot and two in the clip, given to the non-wide shots in the order they play. One
@@ -238,8 +255,8 @@ with a side-on wide, tested with good results at 10 s, 540p, DFR. This exact tex
 wide, the pauses and the written eyelines, has not been tested.
 
 > A brief establishing wide shot of two people sitting across a wooden kitchen table in a small
-> farmhouse kitchen in soft morning light, seen from slightly off to one side of the table: on the
-> left, an older man with short silver hair and a trimmed silver beard, in a dark green flannel
+> farmhouse kitchen in soft morning light, seen from slightly off to one side of the table, the
+> camera on the near side of the table facing the far wall: on the left, an older man with short silver hair and a trimmed silver beard, in a dark green flannel
 > shirt, facing screen right and looking into the young woman's eyes; on the right, a young woman
 > with auburn hair in a single braid, in a faded blue denim jacket, facing screen left and looking
 > into the older man's eyes. The kitchen has a fixed layout: on the far wall behind the table, one
@@ -250,15 +267,15 @@ wide, the pauses and the written eyelines, has not been tested.
 > closed doors. Both people rest both hands around their own white mugs, with natural human
 > proportions, two arms and two legs each, fingers relaxed and naturally shaped. Both people sit
 > still with lips closed as a wall clock ticks softly and birds chirp outside. Hard cut to a medium
-> shot from a front three-quarter angle of only the older silver-bearded man in the dark green
+> shot from the same near side of the table, from a front three-quarter angle, of only the older silver-bearded man in the dark green
 > flannel shirt, facing screen right and looking into the eyes of the young woman just off screen to
 > the right, at the same wooden table in the same soft morning light, with the same closed
 > cream-colored wooden door and the same brown canvas coat on its black hook behind the older man,
 > both hands resting around his white mug, with natural human proportions and relaxed, naturally
 > shaped fingers. After a slight pause, the older silver-bearded man in the dark green flannel shirt
 > asks in a deep, gravelly, quiet voice, "You're really going, aren't you?" The same clock ticks and
-> the same birds chirp. The view cuts instantly to a tight close-up from a three-quarter angle of
-> only the young auburn-braided woman in the faded blue denim jacket, facing screen left and looking
+> the same birds chirp. The view cuts instantly to a tight close-up from the same near side of the
+> table, from a three-quarter angle, of only the young auburn-braided woman in the faded blue denim jacket, facing screen left and looking
 > into the eyes of the older man just off screen to the left, in the same farmhouse kitchen and the
 > same soft morning light, with the same tall sage-green wooden pantry cabinet and its two closed
 > doors softly out of focus behind the young woman. After a short pause, the young auburn-braided

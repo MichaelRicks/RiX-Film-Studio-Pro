@@ -166,6 +166,12 @@ function probeVideoDuration(url: string): Promise<number | undefined> {
 const ALL_BINS_FILTER = '__all__'
 
 // Format a millisecond duration as a stopwatch clock, e.g. 0:07, 1:23.
+/** "16:9" -> 1.777…; anything unparseable falls back to 16:9. */
+function ratioFromAspect(aspect: string | undefined): number {
+  const m = aspect?.match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/)
+  return m ? Number(m[1]) / Number(m[2]) : 16 / 9
+}
+
 function formatClock(ms: number): string {
   const totalSec = Math.max(0, Math.round(ms / 1000))
   const m = Math.floor(totalSec / 60)
@@ -2528,6 +2534,11 @@ export function GenSpace() {
   const [lastSeed, setLastSeed] = useState<number | null>(null)
   useEffect(() => { if (generatedSeed != null) setLastSeed(generatedSeed) }, [generatedSeed])
 
+  // Shape of the job that is running now, taken when it was queued, so changing the
+  // aspect ratio for the next job doesn't reshape the "Generating" card.
+  const [runningRatio, setRunningRatio] = useState<number | null>(null)
+  useEffect(() => { if (!isGenerating) setRunningRatio(null) }, [isGenerating])
+
   // Locally installed LoRAs are only usable in local generation mode.
   const isLocalMode = !shouldVideoGenerateWithLtxApi
   const localCaps = getLocalOfferingCapabilities(videoGenerationModelSpecsResponse)
@@ -4412,7 +4423,9 @@ export function GenSpace() {
         seed,
       }
       const modelLabel = resolvePipelineDisplayName(videoModelSpecs, imageSettings.model) ?? undefined
+      const jobRatio = editSource && inputImageRatio ? inputImageRatio : ratioFromAspect(imageSettings.imageAspectRatio)
       await startOrQueue(queueLabel(editSource ? 'Image edit' : 'Image', prompt), async () => {
+        setRunningRatio(jobRatio)
         // Save the prompt before generation starts
         setLastPrompt(prompt)
         lastImageEditRef.current = editContext
@@ -4468,7 +4481,9 @@ export function GenSpace() {
         folder: continuationFolderRef.current,
       }
       continuationPendingRef.current = false
+      const jobRatio = ratioFromAspect(genSettings.imageAspectRatio)
       await startOrQueue(queueLabel(mode === 'multi-keyframe' ? 'Keyframes' : 'Video', prompt), async () => {
+        setRunningRatio(jobRatio)
         // Save the prompt before generation starts
         setLastPrompt(prompt)
         continuationPendingRef.current = continuation.pending
@@ -5495,10 +5510,11 @@ export function GenSpace() {
             {(() => {
               // In the Natural (masonry) layout the placeholder takes the shape of what's
               // being generated, so a 9:16 render doesn't sit in a 16:9 box and then jump.
-              const arMatch = settings.aspectRatio?.match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/)
-              const pendingRatio = mode === 'image' && inputImage && inputImageRatio
-                ? inputImageRatio // image edit: output keeps the source's shape
-                : arMatch ? Number(arMatch[1]) / Number(arMatch[2]) : 16 / 9
+              const pendingRatio = isGenerating && runningRatio
+                ? runningRatio // the running job's own shape, not the picker's current value
+                : mode === 'image' && inputImage && inputImageRatio
+                  ? inputImageRatio // image edit: output keeps the source's shape
+                  : ratioFromAspect(settings.aspectRatio)
               const generatingCard = (isGenerating || isEnhancingDetail) && (
                 <div
                   key="__generating__"
@@ -5981,6 +5997,21 @@ export function GenSpace() {
                 {selectedIndex + 1} / {filteredAssets.length}
               </span>
               <div className="flex items-center gap-1">
+                {(() => {
+                  // selectedAsset is a snapshot; read the live flag so the heart flips at once.
+                  const fav = assets.find(a => a.id === selectedAsset.id)?.favorite ?? false
+                  return (
+                    <button
+                      onClick={() => { if (currentProjectId) toggleFavorite(currentProjectId, selectedAsset.id) }}
+                      className={`p-2 rounded-md transition-colors ${fav ? 'text-red-400 hover:text-red-300' : 'text-zinc-400 hover:text-white'}`}
+                      title={fav ? 'Remove from favorites' : 'Add to favorites'}
+                      aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
+                      aria-pressed={fav}
+                    >
+                      <Heart className={`h-6 w-6 ${fav ? 'fill-current' : ''}`} />
+                    </button>
+                  )
+                })()}
                 <button
                   onClick={deleteFromPreview}
                   className="p-2 rounded-md text-zinc-400 hover:text-red-400 transition-colors"
