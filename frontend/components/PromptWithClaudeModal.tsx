@@ -31,6 +31,21 @@ const LOOKS: { id: Look; label: string; hint: string }[] = [
   { id: 'phone', label: 'Phone', hint: 'Handheld phone-video look: plain, unflattering real-world light, no lens effects. For realism that must not look AI.' },
 ]
 
+// Lens: framing and depth of field, written as plain visible effects. Tested 2026-12-09 on LTX 2.5
+// (two seeds): bare "135mm" / "T1.4" did nothing, described wording worked. LTX's default is
+// already wide and deep, so 'close' is the strong one. 'auto' adds nothing; 'keep' is Revise only.
+type Lens = 'keep' | 'auto' | 'wide' | 'medium' | 'close'
+const KEEP_LENS = { id: 'keep' as Lens, label: 'Keep', hint: 'Leave the framing the prompt already has as it is.' }
+const LENSES: { id: Lens; label: string; hint: string; words: string }[] = [
+  { id: 'auto', label: 'Auto', hint: 'Claude frames each shot to suit the scene.', words: '' },
+  { id: 'wide', label: 'Wide 24mm', hint: 'Subject small in frame, whole setting sharp. Close to LTX\'s own default, so the change is mild.',
+    words: 'Wide 24mm lens stopped down: the subject is small in the frame, deep focus, the whole setting sharp and stretching far behind them.' },
+  { id: 'medium', label: 'Medium 50mm', hint: 'Waist-up framing, background softly out of focus.',
+    words: 'Normal 50mm lens: waist-up framing, moderate depth of field, the background softly out of focus but still readable.' },
+  { id: 'close', label: 'Close 85mm', hint: 'Tight head-and-shoulders, very shallow focus, squashed background and big blurred lights. The strongest effect.',
+    words: 'Long 85mm lens wide open: tight on the subject\'s head and shoulders, very shallow focus with only the eyes sharp, the background compressed close behind them and dissolving into large soft blurred circles of light.' },
+]
+
 export interface PromptBrief {
   // 'new' writes a fresh prompt; 'revise' changes the prompt already in the box and keeps the rest.
   mode: 'new' | 'revise'
@@ -47,6 +62,7 @@ export interface PromptBrief {
   look: Look
   // Lens flare strength 0 to 1 (0 = off), set with a slider.
   flare: number
+  lens: Lens
   existingPrompt: string
   // Clip length in seconds for quick test renders (null = let Claude choose).
   seconds: number | null
@@ -172,6 +188,24 @@ function lookLines(brief: PromptBrief, sheet: boolean): string[] {
   ]
 }
 
+/** Framing and depth wording, restated word for word in every shot. Coverage sets its own sizes. */
+function lensLines(brief: PromptBrief, sheet: boolean): string[] {
+  if (brief.lens === 'keep' || usesCoverage(brief)) return []
+  if (brief.lens === 'auto') {
+    return brief.mode === 'revise'
+      ? ['Lens: Auto. Remove any lens, focal-length or depth-of-field wording and let each shot be framed to suit the scene.']
+      : []
+  }
+  const words = LENSES.find(l => l.id === brief.lens)!.words
+  const where = sheet ? 'in the "Generated video:" part' : 'in every shot, after the subject description'
+  return [
+    `Lens: put this sentence ${where}, word for word (write the subject's name or description in place of "the subject" if that reads better, but keep every effect): "${words}"${brief.mode === 'revise' ? ' Replace any lens, focal-length or depth-of-field wording already in the prompt.' : ''}`,
+    'Describe the lens only by these visible effects; never add bare focal lengths or T-stops on their own, the model ignores them.',
+    ...(brief.lens === 'close' ? ['A long lens tends to make the camera push in: say the camera holds still in each shot unless my idea asks for a move.'] : []),
+    ...(brief.imagePath && !sheet ? ['The first-frame image\'s own framing wins in shot 1: describe it as it is there and use the lens sentence from the first cut.'] : []),
+  ]
+}
+
 function buildReviseBrief(brief: PromptBrief): string {
   const sheet = brief.imageKind === 'sheet' && !!brief.imagePath
   return [
@@ -189,6 +223,7 @@ function buildReviseBrief(brief: PromptBrief): string {
       ? [`The video this prompt just produced is at ${brief.resultVideoPath}. Look at a few frames with inspect_media and use what you see to fix real problems (warped hands, flat light, wrong framing). The prompt above is still the source of truth for what I intended.`]
       : []),
     ...lookLines(brief, sheet),
+    ...lensLines(brief, sheet),
     ...lengthLines(brief),
     ...characterLines(brief),
     '',
@@ -231,6 +266,7 @@ It is attached to the Ingredients IC-LoRA as an appearance reference ONLY. Follo
         : 'Dialogue: include a few short spoken lines if they suit the scene.'
       : 'Dialogue: none. Sound and ambience only.',
     ...lookLines(brief, sheet),
+    ...lensLines(brief, sheet),
     ...characterLines(brief),
     // A new prompt starts clean: the old prompt-box text is never passed along, so nothing from the
     // previous scene (place, outfit, action, dialogue) leaks into it. Revise mode is for building on it.
@@ -283,7 +319,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
     mode: existingPrompt.trim() ? 'revise' : 'new', change: '',
     resultVideoPath: lastVideoPath ?? null, lookAtResult: !!lastVideoPath,
     imagePath, imageKind: ingredients ? 'sheet' : 'first-frame', ingredients, idea: '', shots: ingredients ? 1 : 2, dialogue: true,
-    look: existingPrompt.trim() ? 'keep' : 'natural', flare: 0, existingPrompt,
+    look: existingPrompt.trim() ? 'keep' : 'natural', flare: 0, lens: existingPrompt.trim() ? 'keep' : 'auto', existingPrompt,
     // A new prompt starts at 5 seconds; a revision keeps the current length.
     seconds: existingPrompt.trim() ? null : DEFAULT_SECONDS, imageRemoved: false, coverage: false, coverageOrder: null,
     characterLoras: (loras ?? []).map(l => ({ ...l, ...getLoraCard(l.ref) })),
@@ -403,6 +439,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
     return {
       ...b, mode: m, seconds, coverage: false, shots: Math.min(b.shots, maxShotsFor(seconds)) as ShotCount,
       look: m === 'revise' ? 'keep' : (b.look === 'keep' ? 'natural' : b.look),
+      lens: m === 'revise' ? 'keep' : (b.lens === 'keep' ? 'auto' : b.lens),
     }
   })
   // The default length is never clicked, so set RiX's Duration when the run starts too.
@@ -758,6 +795,25 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
               </p>
             )}
           </div>
+
+          {!coverage && (<div>
+            <label className={labelCls}>Lens</label>
+            <div className="flex gap-2">
+              {(revise ? [KEEP_LENS, ...LENSES] : LENSES).map(l => (
+                <button key={l.id} onClick={() => set('lens', l.id)} title={l.hint}
+                  className={`flex-1 py-2 rounded-lg text-sm border transition-colors ${
+                    brief.lens === l.id ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.15)] text-white' : 'border-zinc-700 text-zinc-400 hover:text-white'
+                  }`}
+                >{l.label}</button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-zinc-500 leading-relaxed">{[KEEP_LENS, ...LENSES].find(l => l.id === brief.lens)?.hint}</p>
+            {brief.lens !== 'auto' && brief.lens !== 'keep' && brief.imagePath && brief.imageKind === 'first-frame' && (
+              <p className="mt-1.5 text-[11px] text-amber-300/80 leading-relaxed">
+                Your first-frame image sets the framing of shot 1. The lens applies from the first cut.
+              </p>
+            )}
+          </div>)}
 
           {!revise && (
             <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
