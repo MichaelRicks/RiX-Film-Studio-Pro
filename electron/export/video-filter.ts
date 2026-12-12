@@ -784,7 +784,10 @@ export function buildVideoFilterGraph(
           )
           accDuration = accDuration + segments[i].duration - dissolveDuration
         } else {
-          filterParts.push(`[${accLabel}][${segFpsLabel}]concat=n=2:v=1:a=0[${nextAccLabel}]`)
+          // concat outputs on a 1/1000000 timebase, but xfade needs both inputs on the
+          // same timebase (1/fps, what the fps filter gives). Without re-applying fps
+          // here, a dissolve that follows a plain cut fails with "Invalid argument".
+          filterParts.push(`[${accLabel}][${segFpsLabel}]concat=n=2:v=1:a=0,fps=${fps}[${nextAccLabel}]`)
           accDuration = accDuration + segments[i].duration
         }
         accLabel = nextAccLabel

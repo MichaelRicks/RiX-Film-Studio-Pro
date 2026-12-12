@@ -3833,7 +3833,10 @@ export function VideoEditorTimelineEditingPanel(props: VideoEditorTimelineEditin
                         {/* Hover actions: add or remove the fade, and copy it to other cuts. */}
                         {isHovered && (
                           <div
-                            className="absolute left-1/2 -translate-x-1/2 top-0 whitespace-nowrap z-40 flex items-center gap-1"
+                            className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap z-40 flex items-center gap-1"
+                            // On the top track there is no room above the clips (the ruler covers
+                            // it), so show the buttons just inside the top of the track instead.
+                            style={{ top: topPx < 24 ? '28px' : '0px' }}
                             onClick={(e) => e.stopPropagation()}
                           >
                             {cp.hasTransition ? (

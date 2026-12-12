@@ -193,6 +193,22 @@ export function QwenMultiAnglePanel({ state, setState, onUse, flash, injectTarge
   const readDataUrl = (file: File) => new Promise<string>((res, rej) => {
     const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(file)
   })
+  // An image dragged from the Create gallery carries an 'asset' payload with its
+  // on-disk path. Read the bytes the same way as a Studio Assets file.
+  const imageFromGalleryAsset = async (e: React.DragEvent): Promise<{ name: string; dataUrl: string } | null> => {
+    const raw = e.dataTransfer.getData('asset')
+    if (!raw) return null
+    try {
+      const a = JSON.parse(raw) as { path?: string; type?: string }
+      if (!a.path || (a.type && a.type !== 'image')) return null
+      // Same reader Prompt Manager uses for gallery drops (works on any project folder path).
+      const r = await window.electronAPI?.gpmLibReadAsDataUrl?.({ path: a.path })
+      if (!r?.success) return null
+      return { name: a.path.split(/[\\/]/).pop() || 'image', dataUrl: r.dataUrl }
+    } catch {
+      return null
+    }
+  }
   const onSourceDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     const gpm = e.dataTransfer.getData(GPM_IMAGE_DND_TYPE)
@@ -207,6 +223,11 @@ export function QwenMultiAnglePanel({ state, setState, onUse, flash, injectTarge
         const file = await window.electronAPI?.readLocalFile?.({ filePath: d.path })
         if (file) setSource({ name: d.name, dataUrl: `data:${file.mimeType};base64,${file.data}` })
       }
+      return
+    }
+    if (e.dataTransfer.types.includes('asset')) {
+      const img = await imageFromGalleryAsset(e)
+      if (img) setSource(img)
       return
     }
     const file = e.dataTransfer.files?.[0]
@@ -233,6 +254,7 @@ export function QwenMultiAnglePanel({ state, setState, onUse, flash, injectTarge
       }
       return null
     }
+    if (e.dataTransfer.types.includes('asset')) return imageFromGalleryAsset(e)
     const file = e.dataTransfer.files?.[0]
     if (file?.type.startsWith('image/')) return { name: file.name, dataUrl: await readDataUrl(file) }
     return null

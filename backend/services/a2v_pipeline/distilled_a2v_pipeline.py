@@ -66,6 +66,29 @@ def encode_stage_image_conditionings(
     )
 
 
+def ensure_stereo(audio: Any) -> Any:
+    """Return audio with exactly 2 channels; the LTX audio VAE only accepts stereo.
+
+    Mono clips (common from phones) decode as 1 channel and the encoder fails with
+    "expected input ... to have 2 channels, but got 1". Copy the single channel to
+    both sides; keep only the first two channels of surround files.
+    Waveform shape is (batch, channels, samples).
+    """
+    from ltx_core.types import Audio
+
+    waveform = audio.waveform
+    if waveform.dim() != 3:
+        return audio
+    channels = waveform.shape[1]
+    if channels == 2:
+        return audio
+    if channels == 1:
+        waveform = waveform.repeat(1, 2, 1)
+    else:
+        waveform = waveform[:, :2, :]
+    return Audio(waveform=waveform.contiguous(), sampling_rate=audio.sampling_rate)
+
+
 class DistilledA2VPipeline:
     """Two-stage distilled audio-to-video pipeline.
 
@@ -164,6 +187,7 @@ class DistilledA2VPipeline:
         # Audio encode.
         decoded_audio = decode_audio_from_file(audio_path, self.device, audio_start_time, audio_max_duration)
         assert decoded_audio is not None, "Audio file contains no audio stream"
+        decoded_audio = ensure_stereo(decoded_audio)
         encoded_audio_latent = self.audio_conditioner(
             lambda enc: vae_encode_audio(decoded_audio, cast(Any, enc), None)
         )
