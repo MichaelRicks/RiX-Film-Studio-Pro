@@ -223,6 +223,14 @@ export function registerFileHandlers(): void {
     return true
   })
 
+  const trimTweetText = (text: string, max: number): string => {
+    const clean = text.trim()
+    if (clean.length <= max) return clean
+    const cut = clean.slice(0, max - 1)
+    const lastSpace = cut.lastIndexOf(' ')
+    return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut) + '\u2026'
+  }
+
   handle('openTwitterCompose', async ({ text, filePath }) => {
     const { shell } = await import('electron')
     // Put the file on the clipboard (Windows file-drop list) so the user can just
@@ -238,7 +246,10 @@ export function registerFileHandlers(): void {
       }
     }
     const url = new URL('https://twitter.com/intent/tweet')
-    if (text) url.searchParams.set('text', text)
+    // X's intent page returns a 500 ("This page is down") when the caption is
+    // long: 1,000 chars works, ~3,000 fails. Full multi-shot prompts are often
+    // longer than that, so trim at a word boundary.
+    if (text) url.searchParams.set('text', trimTweetText(text, 1000))
     await shell.openExternal(url.toString())
     // Fallback: still reveal the file for drag-and-drop, AFTER the browser has
     // opened so it isn't immediately buried under the new browser window.
