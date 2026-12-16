@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { ExternalLink, Loader2, Sparkles, Wand2, X } from 'lucide-react'
 import { pathToFileUrl } from '../lib/file-url'
 import { useClaudeRun } from '../hooks/use-claude-run'
 import { LibraryImagePicker } from './LibraryImagePicker'
 import { FILE_DND, type LibFile } from './gpm/DownloadsBrowser'
 import { GPM_IMAGE_DND_TYPE, saveDataUrlToTempFile, type GpmDndImage } from './gpm/gpm-image-file'
 import { imagePathsFromDataTransfer } from '../lib/keyframe-drop'
+import { ImageClaudeShell, type ImageClaudeTool } from './ImageClaudeShell'
 
 /**
  * "Prompt with Claude" in Image mode, second tab: the user gives Claude one image they like and
@@ -14,32 +13,14 @@ import { imagePathsFromDataTransfer } from '../lib/keyframe-drop'
  * colour grade, lens, texture, mood), not a copy. The image is never attached to the image model.
  */
 
-export type ImageClaudeTool = 'sheet' | 'recreate'
-
-/** The two Image-mode "with Claude" tools, shown at the top of both dialogs. */
-export function ImageClaudeTabs({ active, onSwitch }: { active: ImageClaudeTool; onSwitch?: (t: ImageClaudeTool) => void }) {
-  if (!onSwitch) return null
-  const tab = (t: ImageClaudeTool, label: string) => (
-    <button type="button" onClick={() => t !== active && onSwitch(t)}
-      className={`flex-1 py-2 text-xs font-medium border-b-2 transition-colors ${
-        t === active ? 'border-[rgb(var(--accent))] text-white' : 'border-transparent text-zinc-500 hover:text-zinc-300'}`}>
-      {label}
-    </button>
-  )
-  return (
-    <div className="flex border-b border-zinc-800 px-6">
-      {tab('sheet', 'Make an Ingredients sheet')}
-      {tab('recreate', 'Recreate an image\'s look')}
-    </div>
-  )
-}
+export { ImageClaudeTabs, type ImageClaudeTool } from './ImageClaudeShell'
 
 type Closeness = 'close' | 'look'
-type Aspect = '16:9' | '1:1' | '9:16' | '21:9'
-const ASPECTS: { id: Aspect; ratio: number }[] = [
+export type Aspect = '16:9' | '1:1' | '9:16' | '21:9'
+export const ASPECTS: { id: Aspect; ratio: number }[] = [
   { id: '16:9', ratio: 16 / 9 }, { id: '1:1', ratio: 1 }, { id: '9:16', ratio: 9 / 16 }, { id: '21:9', ratio: 21 / 9 },
 ]
-const ASPECT_WORDS: Record<Aspect, string> = {
+export const ASPECT_WORDS: Record<Aspect, string> = {
   '16:9': 'landscape 16:9', '1:1': 'square 1:1', '9:16': 'vertical 9:16', '21:9': 'ultrawide 21:9',
 }
 const nearestAspect = (r: number): Aspect =>
@@ -82,8 +63,6 @@ export function RecreateImageModal({ inputImage = null, onClearInput, onSetAspec
   onClose: () => void
 }) {
   const c = useClaudeRun()
-  const [opening, setOpening] = useState(false)
-  const [followUp, setFollowUp] = useState('')
   const [dragOver, setDragOver] = useState(false)
   const [libOpen, setLibOpen] = useState(false)
   const [image, setImage] = useState<string | null>(remembered.image ?? inputImage)
@@ -109,28 +88,10 @@ export function RecreateImageModal({ inputImage = null, onClearInput, onSetAspec
   }, [image])
 
   const prompt = image ? buildRecreateBrief({ image, closeness, changes, aspect }) : ''
-  const close = () => { c.cancel(); onClose() }
   const prepare = () => {
     // The original must not go in as an Image input: that would edit (copy) it.
     if (inputImage) onClearInput?.()
     onSetAspect?.(aspect)
-  }
-  const writeHere = () => { prepare(); void c.startRun(prompt) }
-  const sendFollowUp = () => {
-    const t = followUp.trim()
-    if (!t || !c.run?.sessionId) return
-    setFollowUp('')
-    void c.startRun(`${t}\n\nRevise the prompt and call set_generation_prompt again with the complete new prompt (prompt text only, no image_path).`, c.run.sessionId)
-  }
-  const openInClaude = async () => {
-    setOpening(true)
-    c.setError(null)
-    try {
-      prepare()
-      const r = await window.electronAPI.openClaudeCode({ prompt })
-      if (!r.success) { c.setError(r.error); return }
-      onClose()
-    } finally { setOpening(false) }
   }
   const pick = async () => {
     const paths = await window.electronAPI.showOpenFileDialog({
@@ -168,81 +129,12 @@ export function RecreateImageModal({ inputImage = null, onClearInput, onSetAspec
   const labelCls = 'block text-xs font-medium text-zinc-400 mb-1.5'
   const pill = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs border transition-colors ${
     on ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.15)] text-white' : 'border-zinc-700 text-zinc-400 hover:text-white'}`
-  const { conn, auth, run } = c
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-zinc-900 rounded-2xl border border-zinc-700/50 shadow-2xl w-full max-w-lg relative overflow-hidden max-h-[calc(100dvh-2rem)] flex flex-col"
-        onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <Wand2 className="h-5 w-5 text-[rgb(var(--accent))]" />
-            <h2 className="text-lg font-bold text-white">Recreate an image's look</h2>
-          </div>
-          <button onClick={close} className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        {!run && <ImageClaudeTabs active="recreate" onSwitch={onSwitch ? (t) => { c.cancel(); onSwitch(t) } : undefined} />}
-
-        <div className="p-6 overflow-y-auto flex-1 space-y-4">
-          {conn && !c.connected ? (
-            <div className="rounded-xl border border-[rgb(var(--accent)/0.5)] bg-[rgb(var(--accent)/0.08)] px-4 py-3.5 space-y-2.5">
-              <span className="text-sm font-semibold text-white">Connect Claude</span>
-              {conn.claudeFound ? (
-                <>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Claude runs in your own Claude app, on your own plan. Connecting installs the RiX skills (including the new one for this window) and lets Claude fill the prompt box.
-                  </p>
-                  <button onClick={() => void c.connect(true)} disabled={c.connecting}
-                    className="px-4 py-2 rounded-lg bg-[rgb(var(--accent))] hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2 transition">
-                    {c.connecting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Connect Claude
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Claude Code wasn't found on this computer. Install Claude Desktop, sign in, open its <span className="text-white">Code</span> tab once, then come back here.
-                  </p>
-                  <button onClick={() => void window.electronAPI.openExternalUrl({ url: 'https://claude.com/download' })}
-                    className="px-4 py-2 rounded-lg border border-zinc-600 hover:border-zinc-400 text-white text-sm font-medium flex items-center gap-2 transition-colors">
-                    <ExternalLink className="h-4 w-4" />Get Claude Desktop
-                  </button>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-4 py-3 space-y-2">
-              <div className="flex items-center gap-2.5 text-xs text-zinc-300">
-                <span className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${c.status?.running ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
-                {c.status?.running ? 'Connected to Claude' : 'Connected to Claude, but RiX is closed to it. Turn on "Allow Claude to use RiX" in Prompt with Claude (Video mode).'}
-              </div>
-              {conn && !conn.skillCurrent && (
-                <button onClick={() => void c.connect(true)} disabled={c.connecting}
-                  className="text-[11px] text-amber-300 hover:text-amber-200 underline underline-offset-2"
-                  title="Installs the new skills. Updating keeps a backup of any old file.">
-                  Update the RiX skills
-                </button>
-              )}
-            </div>
-          )}
-
-          {!run && c.connected && auth && auth.cliFound && !auth.loggedIn && (
-            <div className="rounded-xl border border-[rgb(var(--accent)/0.5)] bg-[rgb(var(--accent)/0.08)] px-4 py-3.5 space-y-2.5">
-              <span className="text-sm font-semibold text-white">One more step to write prompts here</span>
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                Sign in once to your Claude account so Claude can run in the background. You can still use "Open in the Claude app" without this.
-              </p>
-              <button onClick={() => void c.signIn()} disabled={c.signingIn}
-                className="px-4 py-2 rounded-lg bg-[rgb(var(--accent))] hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2 transition">
-                {c.signingIn && <Loader2 className="h-4 w-4 animate-spin" />}
-                {c.signingIn ? 'Waiting for sign-in in your browser…' : 'Sign in to Claude'}
-              </button>
-            </div>
-          )}
-
-          {!run && (<>
+  return (
+    <ImageClaudeShell c={c} title="Recreate an image's look" active="recreate" onSwitch={onSwitch}
+      prompt={prompt} canStart={!!image} onPrepare={prepare} onClose={onClose}
+      followUpPlaceholder="Ask for a change, e.g. warmer grade, make it night, less grain"
+      doneHint="The prompt is in the prompt box. Generate 2-4 versions in Image mode.">
             <p className="text-xs text-zinc-400 leading-relaxed">
               Give Claude an image you love. It studies the shot, light, colour grade, lens and texture and writes a text prompt
               for a <span className="text-zinc-200">new</span> image with the same look: not a copy, and no artist, film or brand names.
@@ -322,87 +214,6 @@ export function RecreateImageModal({ inputImage = null, onClearInput, onSetAspec
               <p className="mt-1.5 text-[11px] text-zinc-500 leading-relaxed">Picked to match the image. Image mode's ratio is set to this when you start.</p>
             </div>
 
-            {image && (
-              <details className="rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <summary className="px-4 py-2.5 text-xs text-zinc-400 cursor-pointer select-none">What Claude will receive</summary>
-                <pre className="px-4 pb-3 text-[11px] leading-relaxed text-zinc-300 whitespace-pre-wrap font-mono">{prompt}</pre>
-              </details>
-            )}
-          </>)}
-
-          {run && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-4 py-4 space-y-3">
-              <ul className="space-y-1.5">
-                {run.lines.map((l, i) => {
-                  const last = i === run.lines.length - 1
-                  return (
-                    <li key={l} className="flex items-center gap-2 text-sm text-zinc-300">
-                      {run.phase === 'running' && last
-                        ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[rgb(var(--accent))]" />
-                        : <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 mx-1" />}
-                      {l}
-                    </li>
-                  )
-                })}
-              </ul>
-              {run.phase !== 'running' && run.reply && (
-                <p className={`text-sm leading-relaxed whitespace-pre-wrap ${run.phase === 'error' ? 'text-red-400' : 'text-zinc-200'}`}>{run.reply}</p>
-              )}
-              {run.phase === 'done' && (
-                <p className="text-[11px] text-zinc-500">The prompt is in the prompt box. Generate 2-4 versions in Image mode.</p>
-              )}
-              {run.phase === 'done' && run.sessionId && (
-                <div className="flex gap-2 pt-1">
-                  <input value={followUp} onChange={(e) => setFollowUp(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') sendFollowUp() }}
-                    placeholder="Ask for a change, e.g. warmer grade, make it night, less grain"
-                    className={fieldCls} autoFocus />
-                  <button onClick={sendFollowUp} disabled={!followUp.trim()}
-                    className="px-4 rounded-lg bg-[rgb(var(--accent))] hover:brightness-110 disabled:opacity-40 text-white text-sm font-semibold transition">
-                    Send
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {c.error && <p className="text-sm text-red-400">{c.error}</p>}
-        </div>
-
-        <div className="px-6 py-4 border-t border-zinc-800 space-y-2">
-          {!run ? (
-            <>
-              <button onClick={writeHere} disabled={!c.canRunHere || !image}
-                className="w-full py-3 rounded-xl bg-[rgb(var(--accent))] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 transition">
-                <Sparkles className="h-4 w-4" />
-                Write the prompt here
-              </button>
-              <button onClick={() => void openInClaude()} disabled={!c.ready || opening || !image}
-                className="w-full py-2 rounded-xl border border-zinc-700 hover:border-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-300 text-sm flex items-center justify-center gap-2 transition-colors">
-                {opening ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
-                Open in the Claude app instead
-              </button>
-            </>
-          ) : run.phase === 'running' ? (
-            <button onClick={c.cancel}
-              className="w-full py-3 rounded-xl border border-zinc-600 hover:border-zinc-400 text-white text-sm font-medium transition-colors">
-              Stop
-            </button>
-          ) : (
-            <div className="flex gap-2">
-              <button onClick={() => c.setRun(null)}
-                className="flex-1 py-3 rounded-xl border border-zinc-700 hover:border-zinc-500 text-zinc-300 text-sm transition-colors">
-                Change answers
-              </button>
-              <button onClick={onClose}
-                className="flex-1 py-3 rounded-xl bg-[rgb(var(--accent))] hover:brightness-110 text-white font-semibold text-sm transition">
-                Done
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body,
+    </ImageClaudeShell>
   )
 }

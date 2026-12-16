@@ -31,6 +31,24 @@ const LOOKS: { id: Look; label: string; hint: string }[] = [
   { id: 'phone', label: 'Phone', hint: 'Handheld phone-video look: plain, unflattering real-world light, no lens effects. For realism that must not look AI.' },
 ]
 
+// Style: what the video is drawn as. 'photoreal' adds nothing (rix-prompt is live action by default);
+// the others replace any photographic wording, and the Look row (lens/film looks) is hidden for them.
+// 'keep' only exists in Revise mode.
+type VideoStyle = 'keep' | 'photoreal' | '3d' | 'anime' | 'illustrated' | 'stop-motion'
+const KEEP_STYLE = { id: 'keep' as VideoStyle, label: 'Keep', hint: 'Leave the style the prompt already has as it is.', text: '' }
+const STYLES: { id: VideoStyle; label: string; hint: string; text: string }[] = [
+  { id: 'photoreal', label: 'Photoreal', hint: 'Live action, like real camera footage.', text: 'photoreal live-action footage' },
+  { id: '3d', label: '3D animated', hint: 'A stylised 3D animated-feature look.',
+    text: 'stylised 3D animated feature: appealing simplified shapes, soft global illumination, clean materials' },
+  { id: 'anime', label: 'Anime', hint: '2D hand-drawn anime: clean line art, cel shading, painted backgrounds.',
+    text: '2D hand-drawn anime: clean line art, flat cel shading, painted backgrounds' },
+  { id: 'illustrated', label: 'Illustrated', hint: 'A moving painting: visible brushwork and painted texture.',
+    text: 'animated painterly illustration: visible brushwork, painted texture, soft painted light' },
+  { id: 'stop-motion', label: 'Stop-motion', hint: 'Handmade clay or puppet animation on a miniature set.',
+    text: 'stop-motion clay animation: handmade clay figures with fingerprint texture, a miniature handmade set, slightly stepped motion' },
+]
+const isDrawnStyle = (s: VideoStyle) => s !== 'keep' && s !== 'photoreal'
+
 // Lens: framing and depth of field, written as plain visible effects. Tested 2026-12-09 on LTX 2.5
 // (two seeds): bare "135mm" / "T1.4" did nothing, described wording worked. LTX's default is
 // already wide and deep, so 'close' is the strong one. 'auto' adds nothing; 'keep' is Revise only.
@@ -59,6 +77,7 @@ export interface PromptBrief {
   idea: string
   shots: ShotCount
   dialogue: boolean
+  style: VideoStyle
   look: Look
   // Lens flare strength 0 to 1 (0 = off), set with a slider.
   flare: number
@@ -168,9 +187,42 @@ function flareWords(v: number): string {
   return `${pct}% strength: a bold, bright streak off one light source, the strongest you can write without washing out the frame (keep it off face close-ups)`
 }
 
-/** The look lines shared by both modes. 'keep' (Revise only) adds nothing. */
+/** The style lines shared by both modes. 'keep' (Revise only) and a new photoreal prompt add nothing. */
+function styleLines(brief: PromptBrief, sheet: boolean): string[] {
+  if (brief.style === 'keep') return []
+  const revise = brief.mode === 'revise'
+  const text = STYLES.find(s => s.id === brief.style)!.text
+  // A style switch in Revise is a fresh rewrite (buildRestyleBrief): the old prompt's descriptions
+  // carry its style, so they must not survive in any shot.
+  const otherWords = STYLES.filter(s => s.id !== brief.style && s.id !== 'photoreal').map(s => `"${s.text}"`).join('; ')
+  const switchLines = revise ? [
+    `Use no wording of any other style anywhere, including these phrases and anything like them: ${otherWords}; also "animated", "cartoon", "stylised", "CG", "render", "Pixar-like", "cel", "clay", "illustration" and big-eyes or simplified character design. Describe every character, outfit, material and light in the new style's own terms.`,
+  ] : []
+  if (brief.style === 'photoreal') {
+    if (!revise) return []
+    return [
+      'Style: photoreal live-action footage, as if filmed with a real camera. Open the prompt with "Photoreal live-action footage." and restate it at the start of every shot.',
+      ...switchLines,
+      'Write real people with natural skin texture and real proportions, real fabric, real materials and real-world light.',
+      'Give each person an ordinary, specific real face, like a casting description (for example "a narrow face, thick dark eyebrows, a slightly crooked nose, a few small acne marks"). Never use cute-coded features, which LTX draws as an animated character: big, large, bright or warm eyes, freckles, a small, rounded or button nose, rosy cheeks, a round face, a cheerful face. Avoid the cute framing too: no tight close-up of a face peering straight into the lens.',
+      'Cartoon acting also makes LTX draw a cartoon, so rewrite it as a live-action actor would play it: no squeaky, cartoonish or exaggerated voices, no big grins, mugging or comic-relief catchphrases, no cute or chibi character design. Keep the dialogue\'s meaning but make the delivery and wording natural and grounded. Cast a child or teen character as a real young actor and say so ("a teenage boy, a real young actor").',
+      ...(brief.imagePath && !sheet ? ['If the first-frame image is not photoreal, tell me plainly in your reply: the video will keep the image\'s style whatever the prompt says, so I need a photoreal first frame.'] : []),
+    ]
+  }
+  return [
+    `Style: ${text}. Open the prompt with this style and restate it in the same words at the start of every shot. Keep the skill's rules for motion, anatomy and sound, but write no photoreal, realistic-skin, film-grain, lens-brand or camera wording that fights the style.`,
+    ...switchLines.map(l => l.replace(/; also "animated".*?design\./, '; also "photoreal", "live-action", "realistic skin", "film grain" and any other style\'s wording.')),
+    ...(brief.imagePath
+      ? [sheet
+        ? 'Draw the sheet\'s character, props and place in this style; keep their design, colours and costume.'
+        : 'The first-frame image sets the look of the video, and LTX carries on its style. Describe it as it is in shot 1. If the image is not already in this style, tell me in your reply so I can make a matching first frame.']
+      : []),
+  ]
+}
+
+/** The look lines shared by both modes. 'keep' (Revise only) adds nothing. Drawn styles skip them. */
 function lookLines(brief: PromptBrief, sheet: boolean): string[] {
-  if (brief.look === 'keep') return []
+  if (brief.look === 'keep' || isDrawnStyle(brief.style)) return []
   if (brief.look === 'natural') {
     return brief.mode === 'revise'
       ? ['Look: Natural. Remove any lens, bokeh, film-grain, flare or hard-light wording and keep plain, realistic light.']
@@ -206,7 +258,56 @@ function lensLines(brief: PromptBrief, sheet: boolean): string[] {
   ]
 }
 
+/**
+ * Revise with a new style: editing the old prompt keeps its style in every description (a 3D prompt
+ * revised to Photoreal rendered half-toon), while a fresh prompt came out clean. So take only the
+ * story from the old prompt and write a new one in the new style.
+ */
+function buildRestyleBrief(brief: PromptBrief): string {
+  const sheet = brief.imageKind === 'sheet' && !!brief.imagePath
+  const styleName = STYLES.find(s => s.id === brief.style)!.label
+  return [
+    sheet
+      ? `Write a brand-new RiX video prompt in a new style (${styleName}) with the rix-ingredients-prompt skill, in its "Reference sheet: ... Generated video: ..." format with its panel check, then put it in RiX's prompt box with set_generation_prompt.`
+      : `Write a brand-new RiX video prompt in a new style (${styleName}) with the rix-prompt skill, then put it in RiX's prompt box with set_generation_prompt.`,
+    '',
+    'The old prompt is below. Do NOT edit it and do not reuse its sentences: its descriptions of faces, bodies, proportions, materials, light and acting carry the old style. Take from it only the story:',
+    '- who is in it: their role, rough age and gender, and outfit items and colours. NOT their face or features: the old face was designed for the old style, so write a brand-new face (see below)',
+    '- the place and time of day',
+    '- what happens, in order, and the camera framing and moves',
+    '- the dialogue: keep its meaning; the wording may change to suit the new style',
+    '- the sound, the shot count and the length',
+    'Then write every sentence fresh in the new style, following the skill\'s recipe as for a new prompt.',
+    '',
+    'Old prompt:',
+    brief.existingPrompt.trim(),
+    '',
+    ...(brief.change.trim() ? [`Also change: ${brief.change.trim()}`] : []),
+    ...(brief.imagePath
+      ? [sheet
+        ? `Reference sheet (look at it with inspect_media): ${brief.imagePath}`
+        : `First-frame image (look at it with inspect_media): ${brief.imagePath}. Shot 1 starts on it.`]
+      : []),
+    ...(brief.imageRemoved
+      ? ['The first-frame image has been removed: the video starts from text alone, so describe the character and the setting fully in words.']
+      : []),
+    ...(brief.lookAtResult && brief.resultVideoPath
+      ? [`The video the old prompt produced is at ${brief.resultVideoPath}. It is in the OLD style: look at it with inspect_media only for what happens and the timing, never for how anything looks.`]
+      : []),
+    ...styleLines(brief, sheet),
+    ...(isDrawnStyle(brief.style) ? [] : lookLines(brief, sheet)),
+    ...lensLines(brief, sheet),
+    ...(brief.look === 'keep' && brief.lens === 'keep' ? ['Keep the old prompt\'s framing and depth of field, written as visible effects in the new style.'] : []),
+    ...lengthLines(brief),
+    ...characterLines(brief),
+    '',
+    'Keep the whole prompt under 4500 characters (the LTX API refuses over 5000).',
+    'Reply in one or two lines: what you kept from the story and what changed with the style, then the shot count and the duration to set. Do not generate anything.',
+  ].join('\n')
+}
+
 function buildReviseBrief(brief: PromptBrief): string {
+  if (brief.style !== 'keep') return buildRestyleBrief(brief)
   const sheet = brief.imageKind === 'sheet' && !!brief.imagePath
   return [
     'Revise the existing RiX video prompt below. Follow the rix-prompt skill\'s recipe (or, for a reference-sheet prompt, rix-ingredients-prompt\'s "Reference sheet: ... Generated video: ..." format and its panel check, converting an older two-heading prompt to it). Change ONLY what I ask for. Keep every other word, shot, line of dialogue and detail exactly as written, and keep the shot count unless I ask otherwise. Then put the COMPLETE revised prompt in RiX\'s prompt box with set_generation_prompt.',
@@ -214,7 +315,7 @@ function buildReviseBrief(brief: PromptBrief): string {
     'Current prompt:',
     brief.existingPrompt.trim(),
     '',
-    `What to change: ${brief.change.trim()}`,
+    `What to change: ${brief.change.trim() || '(only the style, below)'}`,
     ...(brief.imagePath ? [`Reference image (look at it with inspect_media if it helps): ${brief.imagePath}`] : []),
     ...(brief.imageRemoved
       ? ['The first-frame image has been removed: the video now starts from text alone. Rewrite shot 1, and anything else that relied on the image, so the character (face, hair, build, clothing) and the setting are fully described in words.']
@@ -222,6 +323,7 @@ function buildReviseBrief(brief: PromptBrief): string {
     ...(brief.lookAtResult && brief.resultVideoPath
       ? [`The video this prompt just produced is at ${brief.resultVideoPath}. Look at a few frames with inspect_media and use what you see to fix real problems (warped hands, flat light, wrong framing). The prompt above is still the source of truth for what I intended.`]
       : []),
+    ...styleLines(brief, sheet),
     ...lookLines(brief, sheet),
     ...lensLines(brief, sheet),
     ...lengthLines(brief),
@@ -258,13 +360,16 @@ It is attached to the Ingredients IC-LoRA as an appearance reference ONLY. Follo
     usesCoverage(brief)
       ? coverageShotLines(brief)
       : brief.shots === 1
-      ? 'Shots: 1. Use the SINGLE-shot mode of rix-ingredients-prompt: one continuous shot, one camera, no cuts.'
+      ? sheet
+        ? 'Shots: 1. Use the SINGLE-shot mode of rix-ingredients-prompt: one continuous shot, one camera, no cuts.'
+        : 'Shots: 1, one continuous shot. Write it as one shot with no cuts and no "Shot 1:" label: one camera, one framing, at most one slow camera move. Follow the skill\'s rules for describing the subject, motion, anatomy, dialogue and sound, but ignore its multi-shot and cutting rules. Keep the action to one or two simple beats that fit the length.'
       : `Shots: ${brief.shots}`,
     brief.dialogue
       ? usesCoverage(brief)
         ? 'Dialogue: short spoken lines, at most one per shot and two in total, none in a wide. If my order leaves too few shots for the lines, tell me instead of changing the order.'
         : 'Dialogue: include a few short spoken lines if they suit the scene.'
       : 'Dialogue: none. Sound and ambience only.',
+    ...styleLines(brief, sheet),
     ...lookLines(brief, sheet),
     ...lensLines(brief, sheet),
     ...characterLines(brief),
@@ -319,6 +424,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
     mode: existingPrompt.trim() ? 'revise' : 'new', change: '',
     resultVideoPath: lastVideoPath ?? null, lookAtResult: !!lastVideoPath,
     imagePath, imageKind: ingredients ? 'sheet' : 'first-frame', ingredients, idea: '', shots: ingredients ? 1 : 2, dialogue: true,
+    style: existingPrompt.trim() ? 'keep' : 'photoreal',
     look: existingPrompt.trim() ? 'keep' : 'natural', flare: 0, lens: existingPrompt.trim() ? 'keep' : 'auto', existingPrompt,
     // A new prompt starts at 5 seconds; a revision keeps the current length.
     seconds: existingPrompt.trim() ? null : DEFAULT_SECONDS, imageRemoved: false, coverage: false, coverageOrder: null,
@@ -433,11 +539,12 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
     next[i] = v
     return { ...b, coverageOrder: next }
   })
-  const needsChange = revise && !brief.change.trim()
+  const needsChange = revise && !brief.change.trim() && brief.style === 'keep'
   const setMode = (m: 'new' | 'revise') => setBrief(b => {
     const seconds = m === 'revise' ? null : DEFAULT_SECONDS
     return {
       ...b, mode: m, seconds, coverage: false, shots: Math.min(b.shots, maxShotsFor(seconds)) as ShotCount,
+      style: m === 'revise' ? 'keep' : (b.style === 'keep' ? 'photoreal' : b.style),
       look: m === 'revise' ? 'keep' : (b.look === 'keep' ? 'natural' : b.look),
       lens: m === 'revise' ? 'keep' : (b.lens === 'keep' ? 'auto' : b.lens),
     }
@@ -732,7 +839,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
           {!coverage && (<div>
             <label className={labelCls}>Shots</label>
             <div className="flex gap-2">
-              {((sheetKind ? [1, 2, 3, 4] : [2, 3, 4]) as ShotCount[]).map(n => (
+              {([1, 2, 3, 4] as ShotCount[]).map(n => (
                 <button key={n} onClick={() => set('shots', n)} disabled={n > maxShotsFor(brief.seconds)}
                   title={n > maxShotsFor(brief.seconds) ? `Too many shots for a ${brief.seconds}-second clip` : undefined}
                   className={`flex-1 py-2 rounded-lg text-sm border transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
@@ -769,6 +876,38 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
           </div>)}
 
           <div>
+            <label className={labelCls}>Style</label>
+            <div className="flex flex-wrap gap-2">
+              {(revise ? [KEEP_STYLE, ...STYLES] : STYLES).map(st => (
+                // Studying the old-style clip pulls Claude back to its look, so a style switch turns it off.
+                <button key={st.id} onClick={() => setBrief(b => ({ ...b, style: st.id, lookAtResult: st.id === 'keep' ? b.lookAtResult : false }))} title={st.hint}
+                  className={`flex-1 min-w-[5.5rem] py-2 rounded-lg text-sm border transition-colors ${
+                    brief.style === st.id ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.15)] text-white' : 'border-zinc-700 text-zinc-400 hover:text-white'
+                  }`}
+                >{st.label}</button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-zinc-500 leading-relaxed">{[KEEP_STYLE, ...STYLES].find(st => st.id === brief.style)?.hint}</p>
+            {revise && brief.style !== 'keep' && (
+              <p className="mt-1 text-[11px] text-zinc-400 leading-relaxed">
+                Claude writes a fresh prompt in this style from this prompt's story (who, where, what happens, the dialogue), so none of the old style's wording carries over.
+              </p>
+            )}
+            {brief.style !== 'keep' && (isDrawnStyle(brief.style) || revise) && brief.imagePath && brief.imageKind === 'first-frame' && (
+              <div className="mt-1.5 flex items-start gap-2">
+                <p className="flex-1 text-[11px] text-amber-300/80 leading-relaxed">
+                  There is a first-frame image{revise ? ' (Regenerate and Revise with Claude load the clip\'s own opening frame)' : ''}, and the video keeps its style whatever the prompt says.
+                  Remove it to change the style, or start from an image in this style (Image mode's "Image prompt from an idea" can make one).
+                </p>
+                <button type="button" onClick={removeImage}
+                  className="flex-shrink-0 px-2.5 py-1 rounded-lg border border-amber-300/50 hover:border-amber-200 text-[11px] text-amber-200 transition-colors">
+                  Remove the image
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!isDrawnStyle(brief.style) && <div>
             <label className={labelCls}>Look</label>
             <div className="flex gap-2">
               {(revise ? [KEEP_LOOK, ...LOOKS] : LOOKS).map(l => (
@@ -794,7 +933,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
                 Your first-frame image sets the light. To change the light itself, use a different image.
               </p>
             )}
-          </div>
+          </div>}
 
           {!coverage && (<div>
             <label className={labelCls}>Lens</label>
