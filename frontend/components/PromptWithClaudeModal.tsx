@@ -480,6 +480,8 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
 
   // Progress from the background Claude run (see electron/mcp/claude-runner.ts).
   useEffect(() => window.electronAPI.onClaudeRunEvent((e) => {
+    // The saved login can expire mid-run: check again so the sign-in box shows.
+    if (e.kind === 'error') refreshAuth()
     setRun((r) => {
       if (!r || r.runId !== e.runId) return r
       switch (e.kind) {
@@ -489,7 +491,7 @@ export function PromptWithClaudeModal({ imagePath, existingPrompt, lastVideoPath
         case 'error': return { ...r, phase: 'error', reply: e.text ?? 'Something went wrong.' }
       }
     })
-  }), [])
+  }), [refreshAuth])
 
   const startRun = async (text: string, sessionId?: string) => {
     setError(null)

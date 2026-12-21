@@ -69,14 +69,15 @@ export function findClaudeCli(): string | null {
     // Microsoft Store build of Claude Desktop: %LOCALAPPDATA%\Claude-Data\<package>\claude-code\<version>\<hash>\claude.exe
     const dataRoot = path.join(process.env.LOCALAPPDATA, 'Claude-Data')
     const byVersion = (a: string, b: string) => b.localeCompare(a, undefined, { numeric: true })
-    try {
-      for (const pkg of fs.readdirSync(dataRoot)) {
-        const codeRoot = path.join(dataRoot, pkg, 'claude-code')
-        for (const v of fs.readdirSync(codeRoot).sort(byVersion)) {
-          for (const h of fs.readdirSync(path.join(codeRoot, v))) candidates.push(path.join(codeRoot, v, h, exe))
-        }
+    // Loose files sit among these folders (Claude Desktop's own updater leaves "predownload-version"
+    // next to the versions), so anything that can't be listed is skipped, not fatal to the search.
+    const list = (dir: string): string[] => { try { return fs.readdirSync(dir) } catch { return [] } }
+    for (const pkg of list(dataRoot)) {
+      const codeRoot = path.join(dataRoot, pkg, 'claude-code')
+      for (const v of list(codeRoot).sort(byVersion)) {
+        for (const h of list(path.join(codeRoot, v))) candidates.push(path.join(codeRoot, v, h, exe))
       }
-    } catch { /* not a Store install */ }
+    }
   }
   if (process.platform === 'win32' && process.env.APPDATA) {
     // Claude Desktop bundles the CLI per version: %APPDATA%\Claude\claude-code\<version>\claude.exe
