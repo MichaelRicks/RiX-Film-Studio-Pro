@@ -230,7 +230,8 @@ def test_eligibility_gate() -> None:
     assert fsc._eligible(builder) is False  # type: ignore[arg-type]
 
 
-def test_sidecar_path_naming() -> None:
-    p = fsc._sidecar_path(r"E:\models\ltx-2.3-22b-distilled-1.1.safetensors")
+def test_sidecar_path_naming(tmp_path: Path) -> None:
+    checkpoint = tmp_path / "models" / "ltx-2.3-22b-distilled-1.1.safetensors"
+    p = fsc._sidecar_path(str(checkpoint))
     assert p.name == "ltx-2.3-22b-distilled-1.1.fp8-blocks-cache.safetensors"
-    assert str(p.parent).endswith("models")
+    assert p.parent == checkpoint.parent
