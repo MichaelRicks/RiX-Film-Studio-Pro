@@ -5,7 +5,7 @@
  */
 
 import { useMemo } from 'react'
-import { Film, Move, Sparkles } from 'lucide-react'
+import { Bookmark, Film, Move, Sparkles } from 'lucide-react'
 import { FILM_LOOKS_BY_ID } from '../../../shared/film-looks'
 import { FILM_TEXTURES_BY_ID } from '../../../shared/film-texture'
 import { MOTION_PRESETS_BY_ID } from '../../../shared/clip-motion'
@@ -16,9 +16,10 @@ import { useEditorActions, useEditorStore } from './editor-store'
 import { FilmLookPicker } from './FilmLookPicker'
 import { FilmTexturePicker } from './FilmTexturePicker'
 import { MotionPicker } from './MotionPicker'
+import { MyLooksPicker } from './MyLooksPicker'
 
 export function FiltersPanel() {
-  const { setClipsFilmLook, setClipsFilmTexture, setClipsMotion } = useEditorActions()
+  const { setClipsFilmLook, setClipsFilmTexture, setClipsGrade, setClipsMotion } = useEditorActions()
   const assets = useEditorStore(selectAssets)
   const clips = useEditorStore(selectClips)
   const selectedIds = useEditorStore(selectSelectedClipIds)
@@ -78,6 +79,21 @@ export function FiltersPanel() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto px-4 pb-4 space-y-4">
+        <section>
+          <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-zinc-400">
+            <Bookmark className="h-3.5 w-3.5" />
+            My Looks
+          </div>
+          <MyLooksPicker
+            clip={first}
+            thumbnailUrl={thumbnailUrl}
+            onApply={(grade) => setClipsGrade(targets.map(c => c.id), grade)}
+            onApplyToAll={(grade) => setClipsGrade(
+              clips.filter(c => c.type === 'video' || c.type === 'image').map(c => c.id), grade,
+            )}
+          />
+        </section>
+
         <section>
           <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-zinc-400">
             <Film className="h-3.5 w-3.5" />

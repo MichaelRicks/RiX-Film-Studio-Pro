@@ -2,7 +2,7 @@ import React from 'react'
 import {
   Layers, Video, ChevronDown,
   ChevronLeft, ChevronRight, Pause, Play, Repeat,
-  Expand, Shrink, XCircle, Frame,
+  Expand, Shrink, XCircle, Frame, SquareSplitHorizontal, Eye,
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
@@ -17,9 +17,10 @@ import { TextOverlayBox } from './TextOverlayBox'
 import { getOpacityPreview, useOpacityPreview } from './text-opacity-preview'
 import { DEFAULT_SUBTITLE_STYLE } from '../../types/project-model'
 import type { Asset, TimelineClip, Track, SubtitleClip } from '../../types/project-model'
-import { getClipEffectStyles as clipEffectStylesFor, getTransitionBgColor, formatTime, getShortcutLabel, tooltipLabel, getMaskedEffectOverlays, textClipOpacity, isLayerClip } from './video-editor-utils'
+import { getClipEffectStyles as clipEffectStylesFor, getTransitionBgColor, formatTime, getShortcutLabel, tooltipLabel, getMaskedEffectOverlays, textClipOpacity, isLayerClip, isClipGraded, withoutGrade } from './video-editor-utils'
 import { MediaTransformBox } from './MediaTransformBox'
 import { TitleSafeGuides } from './TitleSafeGuides'
+import { BeforeAfterSplit, type UngradedPicture } from './BeforeAfterSplit'
 import { getLayerPreview, setLayerPreview } from './layer-preview'
 import type { KeyboardLayout } from '../../lib/keyboard-shortcuts'
 import {
@@ -621,6 +622,25 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
     return defaults
   })
   const [verticalGuideOpen, setVerticalGuideOpen] = React.useState(false)
+  // Before/after: the ungraded picture left of a divider. Paused frames only; the
+  // setting survives playback and the split comes back on the next pause.
+  const [compareOn, setCompareOn] = React.useState(false)
+  const [compareAt, setCompareAt] = React.useState(50)
+  const [holdOriginal, setHoldOriginal] = React.useState(false)
+  // A transform drag repaints the media elements directly; this makes the ungraded side follow.
+  const [, bumpCompare] = React.useReducer((n: number) => n + 1, 0)
+  React.useEffect(() => {
+    if (!holdOriginal) return
+    const release = () => setHoldOriginal(false)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+      window.removeEventListener('blur', release)
+    }
+  }, [holdOriginal])
   React.useEffect(() => {
     try { localStorage.setItem('editor.verticalGuide', JSON.stringify(verticalGuide)) } catch { /* storage unavailable */ }
   }, [verticalGuide])
@@ -1377,6 +1397,43 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
     }
     : null
 
+  const comparing = (compareOn || holdOriginal) && !isPlaying
+  const ungradedPictures: UngradedPicture[] = []
+  let anythingGraded = false
+  if (comparing) {
+    const add = (clip: TimelineClip, getVideo: () => HTMLVideoElement | null, opacity?: number) => {
+      const isImage = clip.asset?.type === 'image' || clip.type === 'image'
+      if (!isImage && clip.asset?.type !== 'video') return
+      anythingGraded = anythingGraded || isClipGraded(clip)
+      const { filter, transform, clipPath, opacity: ownOpacity } =
+        getClipEffectStyles(withoutGrade(clip), Math.max(0, currentTime - clip.startTime))
+      ungradedPictures.push({
+        key: clip.id,
+        style: { filter, transform, clipPath, opacity: opacity ?? ownOpacity },
+        ...(isImage
+          ? { kind: 'image' as const, url: pathToFileUrl(getClipPath(clip) || clip.asset?.path || '') }
+          : { kind: 'video' as const, getVideo }),
+      })
+    }
+    const poolVideo = (clip: TimelineClip) => () => videoPoolRef.current.get(resolveClipPathRef(clip)) ?? null
+    // Bottom to top, stacked as the graded picture is.
+    if (crossDissolveState) {
+      const { incoming, outgoing } = crossDissolveState
+      // Worked out here: the last painted frame's progress is one scrub step behind this render.
+      const progress = deriveFrameRenderState(frameRenderCache, tracks, currentTime).crossDissolveProgress
+      add(incoming, () => incomingDissolveVideoRef.current, progress * ((incoming.opacity ?? 100) / 100))
+      add(outgoing, poolVideo(outgoing), (1 - progress) * ((outgoing.opacity ?? 100) / 100))
+    } else if (activeClip) {
+      add(activeClip, poolVideo(activeClip))
+    }
+    for (const layer of layerStack) {
+      add(layer, () => {
+        const el = layerMediaRefs.current.get(layer.id)
+        return el instanceof HTMLVideoElement ? el : null
+      })
+    }
+  }
+
   return (
     <div className="flex flex-col flex-1 min-w-0 min-h-0">
         {/* The SVG filters the graded clips reference by id (see getClipEffectStyles). */}
@@ -1591,6 +1648,18 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
                 />
               )}
 
+              {/* Before/after: over the media, its layers and grain, under titles and handles. */}
+              {comparing && ungradedPictures.length > 0 && (
+                <BeforeAfterSplit
+                  pictures={ungradedPictures}
+                  at={compareAt}
+                  whole={holdOriginal}
+                  graded={anythingGraded}
+                  onMove={setCompareAt}
+                  onDragActiveChange={(active) => { suppressFrameClickRef.current = active }}
+                />
+              )}
+
               {/* Adjustment layer effects */}
               {activeAdjustmentEffects.map(({ clip: adjClip, filterStyle, hasVignette, vignetteAmount, hasGrain, grainAmount }) => {
                 const backdropFilter = filterStyle.filter && filterStyle.filter !== 'none' ? String(filterStyle.filter) : undefined
@@ -1654,6 +1723,7 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
                     onPreview={(preview) => {
                       setLayerPreview(preview ? { clipId: target.id, frame: preview } : null)
                       repaintFrameVisuals()
+                      if (compareOn) bumpCompare()
                     }}
                     onDragActiveChange={(active) => {
                       // A drag that ends outside the box delivers its click to the
@@ -2143,6 +2213,35 @@ export const ProgramMonitor = React.forwardRef<ProgramMonitorHandle, ProgramMoni
               </Button>
             </Tooltip>
           </div>
+
+          {/* Before/after */}
+          <Tooltip content="Compare before and after filters (when paused)" side="top">
+            <button
+              onClick={() => setCompareOn(on => !on)}
+              aria-label="Compare before and after filters"
+              aria-pressed={compareOn}
+              className={`h-6 px-2 rounded text-[11px] font-medium flex items-center gap-1 transition-colors border flex-shrink-0 ${
+                compareOn
+                  ? 'bg-zinc-900 text-[rgb(var(--accent))] border-[rgb(var(--accent))]/60'
+                  : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:border-zinc-600'
+              }`}
+            >
+              <SquareSplitHorizontal className="h-3 w-3" />
+              Compare
+            </button>
+          </Tooltip>
+          <Tooltip content="Hold to see the original (when paused)" side="top">
+            <button
+              onPointerDown={(e) => { if (e.button === 0) setHoldOriginal(true) }}
+              disabled={isPlaying}
+              aria-label="Hold to see the original"
+              className={`p-1 rounded transition-colors flex-shrink-0 disabled:opacity-30 ${
+                holdOriginal ? 'text-[rgb(var(--accent))]' : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </button>
+          </Tooltip>
 
           {/* Framing guides: thirds, safe areas, 9:16 */}
           <div className="relative flex-shrink-0">

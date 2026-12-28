@@ -6,7 +6,7 @@ import {
 import { formatKeyCombo, type ActionId, type KeyboardLayout } from '../../lib/keyboard-shortcuts'
 export type { KeyboardLayout } from '../../lib/keyboard-shortcuts'
 import type {
-  TimelineClip, TransitionType, Track, ClipEffect, EffectMask, ClipLayer, ClipLayerFrame,
+  TimelineClip, TransitionType, Track, ClipEffect, EffectMask, ClipLayer, ClipLayerFrame, ColorCorrection,
 } from '../../types/project-model'
 import { DEFAULT_CLIP_LAYER, DEFAULT_COLOR_CORRECTION } from '../../types/project-model'
 import { filmLookFilterId } from '../../components/FilmLookDefs'
@@ -444,20 +444,9 @@ export function migrateTracks(tracks: Track[]): Track[] {
 }
 
 /** Build CSS filter + transform strings from clip effects */
-export function getClipEffectStyles(clip: TimelineClip, timeInClip?: number): React.CSSProperties {
-  const cc = clip.colorCorrection || DEFAULT_COLOR_CORRECTION
+/** The manual color sliders as CSS filter functions. */
+export function colorCorrectionFilters(cc: ColorCorrection): string[] {
   const filters: string[] = []
-
-  // The film look goes first, so the manual sliders below trim a graded image.
-  // The export orders them the same way (buildColorGradeFilters). The def this
-  // points at is rendered by <FilmLookDefs> — see filmLookFilterId.
-  // Film texture optics come before even the look, as in the export. Image layers
-  // (logos, graphics) are left without, there too.
-  const textureId = clip.type === 'image' && isLayerClip(clip) ? null : filmTextureFilterId(clip.filmTexture)
-  if (textureId) filters.push(`url(#${textureId})`)
-  const lookId = filmLookFilterId(clip.filmLook)
-  if (lookId) filters.push(`url(#${lookId})`)
-
   if (cc.brightness !== 0) filters.push(`brightness(${1 + cc.brightness / 100})`)
   if (cc.contrast !== 0) filters.push(`contrast(${1 + cc.contrast / 100})`)
   if (cc.saturation !== 0) filters.push(`saturate(${1 + cc.saturation / 100})`)
@@ -476,6 +465,34 @@ export function getClipEffectStyles(clip: TimelineClip, timeInClip?: number): Re
   }
   if (cc.highlights !== 0) filters.push(`brightness(${1 + cc.highlights / 300})`)
   if (cc.shadows !== 0) filters.push(`contrast(${1 + cc.shadows / 300})`)
+  return filters
+}
+
+/** Whether a look, a texture or a color slider changes how this clip looks. */
+export function isClipGraded(clip: TimelineClip): boolean {
+  return Boolean(filmLookFilterId(clip.filmLook) || filmTextureFilterId(clip.filmTexture))
+    || colorCorrectionFilters(clip.colorCorrection || DEFAULT_COLOR_CORRECTION).length > 0
+}
+
+/** The same clip, placed and timed as it is, without its look, texture and color sliders. */
+export function withoutGrade(clip: TimelineClip): TimelineClip {
+  return { ...clip, filmLook: undefined, filmTexture: undefined, colorCorrection: DEFAULT_COLOR_CORRECTION }
+}
+
+export function getClipEffectStyles(clip: TimelineClip, timeInClip?: number): React.CSSProperties {
+  const cc = clip.colorCorrection || DEFAULT_COLOR_CORRECTION
+  const filters: string[] = []
+
+  // The film look goes first, so the manual sliders below trim a graded image.
+  // The export orders them the same way (buildColorGradeFilters). The def this
+  // points at is rendered by <FilmLookDefs> — see filmLookFilterId.
+  // Film texture optics come before even the look, as in the export. Image layers
+  // (logos, graphics) are left without, there too.
+  const textureId = clip.type === 'image' && isLayerClip(clip) ? null : filmTextureFilterId(clip.filmTexture)
+  if (textureId) filters.push(`url(#${textureId})`)
+  const lookId = filmLookFilterId(clip.filmLook)
+  if (lookId) filters.push(`url(#${lookId})`)
+  filters.push(...colorCorrectionFilters(cc))
 
   /* EFFECTS HIDDEN - skip effects iteration because effects are not applied during export
   if (clip.effects) {

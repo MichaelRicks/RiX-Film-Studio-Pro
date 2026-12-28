@@ -1357,6 +1357,19 @@ export function setClipsFilmTexture(state: EditorState, clipIds: string[], filmT
   return mapClips(state, clip => (ids.has(clip.id) ? { ...clip, filmTexture } : clip))
 }
 
+/** Gives several clips a saved look -- film look, texture and color sliders together, replacing
+ *  whatever they had -- as one undo step. */
+export function setClipsGrade(
+  state: EditorState,
+  clipIds: string[],
+  grade: { filmLook?: TimelineClip['filmLook']; filmTexture?: TimelineClip['filmTexture']; colorCorrection: ColorCorrection },
+): EditorState {
+  const ids = new Set(clipIds)
+  return mapClips(state, clip => (ids.has(clip.id)
+    ? { ...clip, filmLook: grade.filmLook, filmTexture: grade.filmTexture, colorCorrection: { ...grade.colorCorrection } }
+    : clip))
+}
+
 /** Sets (or clears) the stack of motion presets on several clips as one undo step. */
 export function setClipsMotion(state: EditorState, clipIds: string[], motion: TimelineClip['motion']): EditorState {
   const ids = new Set(clipIds)
