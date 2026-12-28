@@ -37,11 +37,6 @@ used by LTX Desktop.
   License: Apache License 2.0
   https://huggingface.co/hr16/yolox-onnx
 
-- **Krea 2 Turbo**
-  Copyright (c) Krea AI.
-  License: Krea 2 Community License
-  https://huggingface.co/krea/Krea-2-Turbo
-
 - **Qwen-Image-Edit-2511**
   Copyright (c) Alibaba Cloud / Qwen Team.
   License: Apache License 2.0

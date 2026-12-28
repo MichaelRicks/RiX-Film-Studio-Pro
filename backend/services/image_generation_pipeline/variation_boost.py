@@ -1,4 +1,4 @@
-"""Variation boost for distilled, guidance-free image models (Z-Image Turbo, Krea 2 Turbo).
+"""Variation boost for distilled, guidance-free image models (Z-Image Turbo).
 
 Distilled turbo models let the prompt pin the composition, so different seeds barely move
 it. Adding seeded noise to a random subset of the text-embedding values for the first

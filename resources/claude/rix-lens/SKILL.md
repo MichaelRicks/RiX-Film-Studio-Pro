@@ -122,7 +122,7 @@ character in it, or use the plate as an ingredient. A plate with no characters s
 shots and `rix-ingredients-prompt` Setting panels.
 
 ## STAGE 2B: Phone-photo still (Phone look)
-Adapted from a Krea-2 "real photo" prompt recipe (2026-11-24; untested on LTX so far). Use it for
+Adapted from a "real photo" prompt recipe (2026-11-24; untested on LTX so far). Use it for
 the first-frame still or an ingredient image when the user wants a photo that looks 100% real and
 unedited. It works with any image model, as it is plain prose. Never mix it with the anamorphic
 words of Cinematic or Blockbuster: no 35mm film, no oval bokeh, no flare, no 2.39:1.

@@ -24,8 +24,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -372,8 +371,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -427,8 +425,7 @@
               "gemma-3-12b-it-qat-q4_0-unquantized",
               "gemma4-12b-with-proj-ltx-2.5",
               "gemma-4-e2b-it",
-              "z-image-turbo",
-              "krea-2-turbo"
+              "z-image-turbo"
             ],
             "title": "Cp Id",
             "type": "string"
@@ -492,8 +489,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -579,8 +575,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -609,8 +604,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -640,8 +634,7 @@
                   "gemma-3-12b-it-qat-q4_0-unquantized",
                   "gemma4-12b-with-proj-ltx-2.5",
                   "gemma-4-e2b-it",
-                  "z-image-turbo",
-                  "krea-2-turbo"
+                  "z-image-turbo"
                 ],
                 "type": "string"
               },
@@ -1095,11 +1088,8 @@
             "title": "Imagepath"
           },
           "model": {
+            "const": "z-image-turbo",
             "default": "z-image-turbo",
-            "enum": [
-              "z-image-turbo",
-              "krea-2-turbo"
-            ],
             "title": "Model",
             "type": "string"
           },
@@ -2545,8 +2535,7 @@
                   "gemma-3-12b-it-qat-q4_0-unquantized",
                   "gemma4-12b-with-proj-ltx-2.5",
                   "gemma-4-e2b-it",
-                  "z-image-turbo",
-                  "krea-2-turbo"
+                  "z-image-turbo"
                 ],
                 "type": "string"
               },
@@ -3272,8 +3261,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3302,8 +3290,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3346,8 +3333,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3412,8 +3398,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3452,8 +3437,7 @@
               "gemma-3-12b-it-qat-q4_0-unquantized",
               "gemma4-12b-with-proj-ltx-2.5",
               "gemma-4-e2b-it",
-              "z-image-turbo",
-              "krea-2-turbo"
+              "z-image-turbo"
             ],
             "title": "Model Cp",
             "type": "string"
@@ -3538,8 +3522,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3567,8 +3550,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3666,8 +3648,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -3702,8 +3683,7 @@
                 "gemma-3-12b-it-qat-q4_0-unquantized",
                 "gemma4-12b-with-proj-ltx-2.5",
                 "gemma-4-e2b-it",
-                "z-image-turbo",
-                "krea-2-turbo"
+                "z-image-turbo"
               ],
               "type": "string"
             },
@@ -4151,15 +4131,10 @@
           "force_api_generations": {
             "title": "Force Api Generations",
             "type": "boolean"
-          },
-          "krea2_enabled": {
-            "title": "Krea2 Enabled",
-            "type": "boolean"
           }
         },
         "required": [
-          "force_api_generations",
-          "krea2_enabled"
+          "force_api_generations"
         ],
         "title": "RuntimePolicyResponse",
         "type": "object"
@@ -4440,8 +4415,7 @@
                   "gemma-3-12b-it-qat-q4_0-unquantized",
                   "gemma4-12b-with-proj-ltx-2.5",
                   "gemma-4-e2b-it",
-                  "z-image-turbo",
-                  "krea-2-turbo"
+                  "z-image-turbo"
                 ],
                 "type": "string"
               },
@@ -4477,8 +4451,7 @@
                   "gemma-3-12b-it-qat-q4_0-unquantized",
                   "gemma4-12b-with-proj-ltx-2.5",
                   "gemma-4-e2b-it",
-                  "z-image-turbo",
-                  "krea-2-turbo"
+                  "z-image-turbo"
                 ],
                 "type": "string"
               },
@@ -4522,8 +4495,7 @@
                   "gemma-3-12b-it-qat-q4_0-unquantized",
                   "gemma4-12b-with-proj-ltx-2.5",
                   "gemma-4-e2b-it",
-                  "z-image-turbo",
-                  "krea-2-turbo"
+                  "z-image-turbo"
                 ],
                 "type": "string"
               },

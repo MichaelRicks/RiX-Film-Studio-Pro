@@ -70,7 +70,7 @@ conflicts repeatedly.
 
 Learned the hard way in the 1.1.0 merge. **Upstream being newer overall does not mean every
 pin is newer.** Their `diffusers` rev was a strict *ancestor* of ours — 380 commits behind —
-and predated `Krea2Pipeline`, so accepting it broke Krea 2 at import time.
+and predated a pipeline we used then, so accepting it broke the app at import time.
 
 For every conflicting pin in `backend/pyproject.toml`, check the ancestry before choosing:
 
@@ -81,12 +81,12 @@ https://api.github.com/repos/<owner>/<repo>/compare/<theirs>...<ours>
 they're genuinely ahead, or when upstream code needs a version-specific API.
 
 Pins we deliberately keep ahead of upstream (see the comments in `pyproject.toml`):
-- **`diffusers`** — ours has `Krea2Pipeline`; upstream's does not.
+- **`diffusers`** — ours is strictly newer.
 
 ### ⚠️ Tests cannot validate a merge — run the real app
 
 Also learned in the 1.1.0 merge: 487 tests passed and the frontend typechecked while the app
-**crashed on startup** (`Krea2Pipeline` import) and later blew up mid-generation
+**crashed on startup** (a missing `diffusers` import) and later blew up mid-generation
 (`_hf_hook`). Neither path is covered by tests. Always work through section 5's manual
 checklist before committing a merge, and prefer a **fresh app process per model** — chaining
 several heavy pipelines in one session parks them all in RAM and produces misleading
@@ -122,24 +122,8 @@ inherit it too.
   either case.
 - **Test:** open a tag dropdown with 5+ tags — it must stay fully on screen and scroll.
 
-### B. Krea 2 Turbo (second image model)
-Self-hosted Krea 2 Turbo alongside Z-Image-Turbo, NF4-quantized with a disk cache.
-
-Off in release builds because of the model license. Dev builds always offer it; an installed
-build offers it only when the `RIX_ENABLE_KREA2=1` environment variable is set on that machine
-(`RuntimeConfig.krea2_enabled`, reported to the frontend by `/api/runtime-policy`). The
-weights are not downloadable in-app and must already be in `<models dir>/Krea-2-Turbo`.
-
-- **New:** `backend/services/image_generation_pipeline/krea2_*`
-- **Modified:** `backend/api_types.py` (`ModelCheckpointID`, `ImageGenerationModelCheckpointID`),
-  `backend/runtime_config/model_download_specs.py`, `backend/handlers/image_generation_handler.py`,
-  `backend/handlers/pipelines_handler.py`, `backend/pyproject.toml` (+`bitsandbytes`), `uv.lock`
-- **Must survive:** the NF4 quantization **and its disk cache** (~3x speedup — expensive to
-  regenerate), and the transformers-5.x compatibility fix. If image generation suddenly gets
-  slow after a merge, the NF4 cache path is the first suspect.
-- **Must survive:** our `diffusers` pin (see the dependency-pin warning in section 2) — it is
-  the only rev that has `Krea2Pipeline`.
-- **Must survive (both image pipelines):** `to()` installs accelerate hooks via
+### B. Image pipelines
+- **Must survive:** `to()` installs accelerate hooks via
   `enable_model_cpu_offload()` **once per move-to-accelerator**. Calling it again while
   offload is already active leaves modules with accelerate's wrapped `forward` but no
   `_hf_hook`, which fails at inference (`'Qwen3Model' object has no attribute '_hf_hook'`) —
@@ -162,7 +146,7 @@ model exceeds RAM and spills to the pagefile. Measured: image→video went 5:04 
 - `park_image_generation_pipeline_on_cpu` is now **unused** but intentionally left in place to
   keep the diff small and reduce merge friction; don't be surprised it has no callers.
 - **This is a candidate to upstream** (it's a latent bug that hurts Z-Image too — Z-Image is
-  bf16/unquantized, so parking it is *worse* than our NF4 Krea 2). If Lightricks takes a PR,
+  bf16/unquantized, so parking it is *worse* than a quantized model). If Lightricks takes a PR,
   drop this divergence. Root cause is that 64 GB RAM is below what upstream's design assumes;
   see the perf notes in section 6.
 
@@ -208,7 +192,7 @@ same Settings toggle.
 ### B5. fp8 block-weight sidecar
 `backend/services/patches/fp8_sidecar_cache.py` — persists the streaming transformer's
 POST-downcast block weights to `<checkpoint stem>.fp8-blocks-cache.safetensors` beside the
-checkpoint (~22GB; Krea-2 NF4 placement precedent). Cold session builds drop ~95s → ~40s
+checkpoint (~22GB). Cold session builds drop ~95s → ~40s
 (23GB identity mmap read, zero cast compute); one-time synchronous write on the first-ever
 build. Sits beneath both diffusion-stage-cache paths via a patched
 `StreamingModelBuilder._build_pinned_source` + wrapping `StateDictLoader`.
@@ -318,7 +302,7 @@ Partially rebranded; a full rebrand is still pending (see section 6).
   `frontend/components/PythonSetup.tsx`, `frontend/components/SettingsModal.tsx`
 
 ### L. NOTICES.md
-Third-party notices extended for our additions (Krea 2, the four Qwen artifacts,
+Third-party notices extended for our additions (the four Qwen artifacts,
 `torchvision`/`bitsandbytes`/`gguf`, and several npm deps). **Re-check after every merge** —
 upstream will edit this file too, and dropping our entries is a licensing problem, not just
 a cosmetic one.
@@ -364,7 +348,7 @@ Manual smoke test (each maps to a feature above):
 - [ ] Right-click a video → **Save video** / **Save video frame** both work (G)
 - [ ] Settings → **Appearance**: palettes apply and persist across restart (I) ⚠️
 - [ ] Prompt Manager Pro panel opens; library loads (A)
-- [ ] Image mode: **Krea 2 Turbo** generates, and is fast (NF4 cache intact) (B)
+- [ ] Image mode: **Z-Image Turbo** generates (B)
 - [ ] Qwen Multi-Angle generates without NaN/black output (C)
 - [ ] Video editor: export a clip with a dissolve/wipe; transitions match preview (D)
 - [ ] Gen Space tags/folders persist after switching to the editor and back (E)
@@ -402,5 +386,4 @@ Manual smoke test (each maps to a feature above):
 
 - App code is **Apache 2.0** — retain copyright/attribution notices, and mark modified files.
 - Model licenses are separate: **LTX-2 Community License** (commercial use permitted below
-  $10M annual revenue) and **Krea 2 Community License** (requires deployer-side content
-  filtering). Keep `NOTICES.md` accurate.
+  $10M annual revenue). Keep `NOTICES.md` accurate.

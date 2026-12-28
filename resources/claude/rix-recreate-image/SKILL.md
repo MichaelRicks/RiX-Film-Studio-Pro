@@ -1,6 +1,6 @@
 ---
 name: rix-recreate-image
-description: Reverse-engineer an image into a detailed still-image text prompt for RiX Film Studio Pro's Image mode (Z-Image, Krea 2) that rebuilds its look, lighting, colour grade, lens, texture and mood as a new, original picture rather than a copy. Use when the user says recreate this image, reverse engineer this image, image to prompt, describe this image as a prompt, match this look, or get this colour grade.
+description: Reverse-engineer an image into a detailed still-image text prompt for RiX Film Studio Pro's Image mode (Z-Image) that rebuilds its look, lighting, colour grade, lens, texture and mood as a new, original picture rather than a copy. Use when the user says recreate this image, reverse engineer this image, image to prompt, describe this image as a prompt, match this look, or get this colour grade.
 ---
 
 # RiX Recreate Image: an image's look, as a prompt
@@ -71,7 +71,7 @@ Rules, always:
 3. If the image shows a real, recognisable person, or a known character from a film, game, comic or
    cartoon, write an ORIGINAL person or character of a similar general type, with a different face
    and design. Never write their name or a likeness description precise enough to rebuild them.
-4. Describe what to show, not what to avoid: Z-Image and Krea 2 take no negative prompt, and "no X"
+4. Describe what to show, not what to avoid: Z-Image takes no negative prompt, and "no X"
    often adds X.
 
 ## 3. Write the prompt

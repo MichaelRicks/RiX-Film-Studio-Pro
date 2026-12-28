@@ -8,8 +8,8 @@ call at block_streaming/builder.py:327 with the chained
 rename+FP8_CAST_PREQUANT_AWARE sd_ops). Measured on the RTX 3090 (E: SATA
 SSD): ~90-95s per cold build. This patch persists the POST-downcast block
 weights to a ~22GB sidecar safetensors file beside the checkpoint
-(``<stem>.fp8-blocks-cache.safetensors`` -- same next-to-the-model placement
-as Krea-2's ``_nf4_transformer_cache``); later cold builds identity-load the
+(``<stem>.fp8-blocks-cache.safetensors`` -- next to the
+model); later cold builds identity-load the
 sidecar (~23GB read, zero cast compute, mmap via safetensors_loader_fix):
 target ~40s. The first-ever build pays a one-time synchronous write (~30-45s,
 clearly logged) -- a background writer would pin ~23GB of tensor refs alive
@@ -50,8 +50,7 @@ config/layer-count drift and truncated files). Any validation or read
 failure: warn, delete the sidecar, fall back to the original checkpoint and
 rewrite. Any write failure (including disk-full): warn and continue -- the
 generation is never at risk. Writes are atomic (tmp file + ``os.replace``)
-with a free-space preflight, fixing the non-atomicity gap in the Krea-2
-pattern this is modeled on.
+with a free-space preflight.
 
 Kill switch: env ``FP8_SIDECAR_CACHE=0``. Eligibility is structural
 otherwise: single-file checkpoint path, fp8 policy present in the sd_ops
@@ -140,7 +139,7 @@ def _stamp(checkpoint: str, sd_ops_name: str) -> dict[str, str]:
 def _valid(sidecar: Path, checkpoint: str, sd_ops: SDOps) -> bool:
     """Validate the sidecar against the original + current transform identity.
 
-    Any failure deletes the sidecar (Krea-2 corrupted-cache precedent) so the
+    Any failure deletes the sidecar so the
     fallback build rewrites a fresh one.
     """
     try:

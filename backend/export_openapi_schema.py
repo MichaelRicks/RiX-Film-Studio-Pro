@@ -68,7 +68,6 @@ def _build_schema() -> dict[str, object]:
                 Any,
                 {
                     "z-image-turbo": type(fake.image_generation_pipeline),
-                    "krea-2-turbo": type(fake.image_generation_pipeline),
                 },
             ),
             ic_lora_pipeline_class=cast(Any, type(fake.ic_lora_pipeline)),

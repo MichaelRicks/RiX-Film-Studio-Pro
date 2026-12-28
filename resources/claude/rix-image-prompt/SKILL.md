@@ -1,12 +1,12 @@
 ---
 name: rix-image-prompt
-description: Turn a user's idea into one detailed still-image text prompt for RiX Film Studio Pro's Image mode (Z-Image, Krea 2), in a chosen style (photoreal, cinematic, phone photo, 3D animated, anime, illustrated), either as a finished picture or as the first frame of a video, and put it in the prompt box with set_generation_prompt. Use when the user says write an image prompt, image prompt from an idea, make me a picture of, or first frame for my video.
+description: Turn a user's idea into one detailed still-image text prompt for RiX Film Studio Pro's Image mode (Z-Image), in a chosen style (photoreal, cinematic, phone photo, 3D animated, anime, illustrated), either as a finished picture or as the first frame of a video, and put it in the prompt box with set_generation_prompt. Use when the user says write an image prompt, image prompt from an idea, make me a picture of, or first frame for my video.
 ---
 
 # RiX Image Prompt: an idea, as a still-image prompt
 
 The user has an idea in a few words. This skill turns it into one concrete, visual prompt that
-Image mode (Z-Image or Krea 2) can draw well: the shot, the subject, the place, the light, the colour
+Image mode (Z-Image) can draw well: the shot, the subject, the place, the light, the colour
 and the texture, all said plainly.
 
 Tool: `set_generation_prompt` to put the finished prompt in the prompt box. Nothing here generates.
@@ -79,7 +79,7 @@ One flowing paragraph (two at most), plain English, in this order:
 
 Length: 120-250 words, under 2000 characters. Every sentence should change the picture; cut filler
 ("masterpiece", "8k", "award-winning", "highly detailed", "ultra-realistic"). Describe what to show,
-not what to avoid: Z-Image and Krea 2 take no negative prompt, and "no X" often adds X. Use the same
+not what to avoid: Z-Image takes no negative prompt, and "no X" often adds X. Use the same
 word for the same thing throughout.
 
 ## 5. Reply

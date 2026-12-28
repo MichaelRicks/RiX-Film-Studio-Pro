@@ -31,9 +31,8 @@ ModelCheckpointID = Literal[
     "gemma4-12b-with-proj-ltx-2.5",
     "gemma-4-e2b-it",
     "z-image-turbo",
-    "krea-2-turbo",
 ]
-ImageGenerationModelCheckpointID = Literal["z-image-turbo", "krea-2-turbo"]
+ImageGenerationModelCheckpointID = Literal["z-image-turbo"]
 LTXLocalModelId = Literal[
     "ltx-2.5-22b-distilled",
     "ltx-2.3-22b-distilled-1.1",
@@ -109,7 +108,6 @@ class MpsMemoryResponse(BaseModel):
 
 class RuntimePolicyResponse(BaseModel):
     force_api_generations: bool
-    krea2_enabled: bool
 
 
 class GenerationProgressResponse(BaseModel):

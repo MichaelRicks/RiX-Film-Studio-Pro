@@ -198,7 +198,7 @@ class ZitImageGenerationPipeline:
 
     # Quantizing the transformer shrinks its *weights* (~24.6 GB -> ~7 GB), but
     # activation memory still scales with pixel count regardless of quantization.
-    # Cap generation at ~1 MP (matching the Krea 2 path) so a large requested
+    # Cap generation at ~1 MP so a large requested
     # resolution can't push the denoise activations back into shared system RAM
     # and re-introduce the thrash this quantization work fixes; the result is
     # Lanczos-upscaled to the requested size.

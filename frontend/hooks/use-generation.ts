@@ -486,7 +486,7 @@ export function useGeneration(): UseGenerationReturn {
               ...prev,
               progress: data.progress,
               statusMessage: data.phase === 'loading_model'
-                ? `Loading ${settings.imageModel === 'krea-2-turbo' && !isEditing ? 'Krea 2 Turbo' : 'Z-Image Turbo'} model...`
+                ? 'Loading Z-Image Turbo model...'
                 : data.phase === 'inference'
                   ? isEditing
                     ? 'Editing image...'
@@ -504,9 +504,8 @@ export function useGeneration(): UseGenerationReturn {
 
         const imageRequest: GenerateImageRequest = {
           prompt: finalPrompt,
-          // FORK: image model routing (Krea 2 vs Z-Image). Editing is Z-Image-only
-          // (Krea 2 is text-to-image), so force z-image-turbo on the edit path.
-          model: isEditing ? 'z-image-turbo' : (settings.imageModel ?? 'z-image-turbo'),
+          // Z-Image is the only image model here. Saved settings can still name one that was removed.
+          model: 'z-image-turbo',
           width: dims.width,
           height: dims.height,
           numSteps,
@@ -514,7 +513,7 @@ export function useGeneration(): UseGenerationReturn {
           // strength is ignored server-side unless imagePath is set, but the request type
           // requires it — send the default rather than the edit-only setting when not editing.
           strength: isEditing ? (settings.imageEditStrength ?? 0.6) : 0.6,
-          // Z-Image text-to-image only; the backend ignores it for Krea 2 and edits.
+          // Z-Image text-to-image only; the backend ignores it for edits.
           variation: isEditing ? 0 : (settings.imageVariation ?? 0),
           ...(isEditing ? { imagePath: editSource } : {}),
           seed: settings.seed,

@@ -312,7 +312,6 @@ def build_default_service_bundle(config: RuntimeConfig) -> ServiceBundle:
     from services.a2v_pipeline.ltx_a2v_pipeline import LTXa2vPipeline
     from services.depth_processor_pipeline.midas_dpt_pipeline import MidasDPTPipeline
     from services.ic_lora_pipeline.ltx_ic_lora_pipeline import LTXIcLoraPipeline
-    from services.image_generation_pipeline.krea2_image_generation_pipeline import Krea2ImageGenerationPipeline
     from services.image_generation_pipeline.zit_image_generation_pipeline import ZitImageGenerationPipeline
     from services.ltx_api_client.ltx_api_client_impl import LTXAPIClientImpl
     from services.model_downloader.hugging_face_downloader import HuggingFaceDownloader
@@ -347,7 +346,6 @@ def build_default_service_bundle(config: RuntimeConfig) -> ServiceBundle:
         fast_video_pipeline_class=LTXFastVideoPipeline,
         image_generation_pipeline_classes={
             "z-image-turbo": ZitImageGenerationPipeline,
-            "krea-2-turbo": Krea2ImageGenerationPipeline,
         },
         ic_lora_pipeline_class=LTXIcLoraPipeline,
         depth_processor_pipeline_class=MidasDPTPipeline,

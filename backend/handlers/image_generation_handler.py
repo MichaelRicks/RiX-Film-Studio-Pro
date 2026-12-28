@@ -74,18 +74,7 @@ class ImageGenerationHandler(StateHandlerBase):
                     use_fal_api=use_fal_api,
                 )
 
-            # FORK: Krea 2 is off by default. Its license (§4.2) requires deployers to run
-            # content filters, which RiX does not ship, so releases offer Z-Image only unless
-            # this machine opted in. Checked before the API branch so it always applies.
-            if req.model == "krea-2-turbo" and not self.config.krea2_enabled:
-                raise HTTPError(400, "KREA_2_DEV_ONLY")
-
             if use_fal_api:
-                # FORK: Krea 2 is self-hosted only — it has no FAL/API path, so a
-                # forced-API request for it must fail rather than silently fall back
-                # to the API's z-image model.
-                if req.model == "krea-2-turbo":
-                    raise HTTPError(400, "KREA_2_IS_SELF_HOSTED_ONLY")
                 return self._generate_via_api(
                     prompt=req.prompt,
                     width=width,
